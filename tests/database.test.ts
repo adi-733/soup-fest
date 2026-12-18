@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { Pool } from "pg";
+
+const url = process.env.TEST_DATABASE_URL;
+
+test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TEST_DATABASE_URL to run real PostgreSQL tests" }, async t => {
+  assert.ok(url);
+  const schema = `soup_test_${randomUUID().replaceAll("-", "")}`;
+  const isolated = new URL(url);
+  isolated.searchParams.set("options", `-c search_path=${schema}`);
+  const admin = new Pool({ connectionString: url });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  process.env.DATABASE_URL = isolated.toString();
+  const { db, mutate, bump } = await import("../lib/server/db");
+  t.after(async () => {
+    await db.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  });
+  await db.query(await readFile("schema.sql", "utf8"));
+  const { GET, POST } = await import("../app/api/[...endpoint]/route");
+  const { hash } = await import("../lib/server/auth");
+  const { advanceReveal, startReveal } = await import("../lib/server/reveal");
+  const { backup, hostState, listCodes } = await import("../lib/server/host");
+  const { removeSoup, resetEvent } = await import("../lib/server/soups");
+  const { generateCodes, resetCode } = await import("../lib/server/voting");
+  const { rows: [event] } = await db.query<{ generation: string }>("SELECT generation FROM event");
+  for (const index of [1, 2, 3, 4]) {
+    await db.query(
+      "INSERT INTO soups (submission_key, edit_hash, soup_name, cook_name, photo_url, thumbnail_url) VALUES ($1, $2, $3, $4, $5, $6)",
+      [randomUUID(), hash("a".repeat(64)), `Soup ${index}`, `SecretCook${index}`, `https://blob.example/full-${index}.jpg`, `https://blob.example/thumb-${index}.jpg`],
+    );
+  }
+  assert.deepEqual(await generateCodes(35), { added: 35, issued: 35 });
+  assert.deepEqual(await generateCodes(35), { added: 0, issued: 35 });
+  const codes = (await listCodes()).map(row => row.code);
+  assert.equal(new Set(codes).size, 35);
+  assert.ok(codes.every(code => /^[A-HJ-KM-NP-Z]+-[2-9]{4}$/.test(code)));
+
+  const context = (path: string) => ({ params: Promise.resolve({ endpoint: path.split("/") }) });
+  const get = (path: string) => GET(new Request(`http://localhost/api/${path}`), context(path));
+  const vote = (code: string, number: number, requestId = randomUUID()) => POST(
+    new Request("http://localhost/api/ballots", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, requestId, generation: event.generation, allocations: [{ number, spoons: 3 }] }),
+    }), context("ballots"),
+  );
+  const open = () => mutate(async client => {
+    await client.query("UPDATE event SET voting_open = true WHERE id = 1");
+    await bump(client);
+  });
+  const resetLimiter = () => db.query("DELETE FROM rate_limits WHERE scope = 'vote'");
+
+  await t.test("closed voting and unknown soup reject without spending a code", async () => {
+    assert.equal((await (await vote(codes[0], 1)).json()).kind, "voting_closed");
+    await open();
+    assert.equal((await (await vote(codes[0], 999)).json()).kind, "unknown_soup");
+    assert.equal((await hostState()).turnout.used, 0);
+  });
+
+  await t.test("one concurrent winner, safe retry, and no vote-to-code link in host outputs", async () => {
+    const ids = Array.from({ length: 24 }, () => randomUUID());
+    const responses = await Promise.all(ids.map(id => vote(codes[0], 1, id)));
+    const winner = responses.findIndex(response => response.status === 200);
+    assert.ok(winner >= 0);
+    assert.equal(responses.filter(response => response.status === 200).length, 1);
+    assert.ok(responses.every(response => [200, 409].includes(response.status)));
+    assert.equal((await vote(codes[0], 1, ids[winner])).status, 200);
+    assert.equal((await hostState()).turnout.used, 1);
+    const copy = await backup();
+    assert.deepEqual(Object.keys(copy.codes[0]).sort(), ["code", "used"]);
+    assert.ok(!("ballots" in copy));
+    await resetLimiter();
+  });
+
+  await t.test("public gallery and results are blind, including future tiers during the reveal", async () => {
+    const gallery = await get("soups");
+    assert.equal(gallery.headers.get("Cache-Control"), "no-store");
+    const soups = await gallery.json();
+    assert.equal(soups.length, 4);
+    assert.ok(soups.every((soup: Record<string, unknown>) =>
+      Object.keys(soup).sort().join(",") === "number,photoUrl,soupName,thumbnailUrl"));
+    assert.ok(!JSON.stringify(soups).includes("SecretCook"));
+    assert.equal((await get("results")).status, 204);
+    assert.ok(!(await (await get("version")).text()).includes("SecretCook"));
+
+    assert.equal((await vote(codes[1], 1)).status, 200);
+    assert.equal((await vote(codes[2], 2)).status, 200);
+    assert.equal((await vote(codes[3], 2)).status, 200);
+    assert.equal((await vote(codes[4], 2)).status, 200);
+    assert.equal((await vote(codes[5], 3)).status, 200);
+    await mutate(startReveal);
+    assert.deepEqual((await (await get("results")).json()).tiers, []);
+    await assert.rejects(() => mutate((client, event) => advanceReveal(client, event, 0)), { kind: "countdown_running" });
+    await db.query("UPDATE event SET countdown_until = now() - interval '1 second'");
+    const next = (step: number) => mutate((client, event) => advanceReveal(client, event, step));
+    await next(0);
+    await assert.rejects(() => next(0), { kind: "stale_state" });
+    assert.deepEqual((await (await get("results")).json()).tiers, []);
+    await next(1);
+    assert.deepEqual((await (await get("results")).json()).tiers.flatMap((tier: { soups: { number: number }[] }) =>
+      tier.soups.map(soup => soup.number)), [3]);
+    await next(2);
+    const during = await (await get("results")).text();
+    assert.ok(during.includes("SecretCook3"));
+    assert.ok(!during.includes("SecretCook1") && !during.includes("SecretCook2"));
+    for (const step of [3, 4, 5, 6]) await next(step);
+    const complete = await (await get("results")).text();
+    assert.ok(complete.includes("SecretCook2") && !complete.includes("SecretCook4"));
+    assert.ok(!(await (await get("soups")).text()).includes("SecretCook"));
+  });
+
+  await t.test("reset reveal, reset code, confirm soup deletion, and wipe event", async () => {
+    await mutate(async client => {
+      await client.query("UPDATE event SET reveal_step = -1, countdown_until = NULL, podium = NULL, results = NULL");
+      await bump(client);
+    });
+    assert.equal((await get("results")).status, 204);
+    assert.equal((await hostState()).turnout.used, 6);
+    assert.equal((await mutate(client => resetCode(client, codes[5]))).voided, 1);
+    const remove = (confirmed: boolean) => mutate((client, event) => removeSoup(client, event, 1, confirmed));
+    await assert.rejects(() => remove(false), { kind: "confirm_void" });
+    assert.equal((await remove(true)).voided, 2);
+    assert.equal((await hostState()).turnout.used, 3);
+    assert.deepEqual((await (await get("soups")).json()).map((soup: { number: number }) => soup.number), [2, 3, 4]);
+    await open();
+    assert.equal((await vote(codes[0], 2)).status, 200);
+    assert.equal((await vote(codes[5], 3)).status, 200);
+    await mutate(resetEvent);
+    assert.equal((await hostState()).turnout.issued, 0);
+    assert.equal((await hostState()).soups.length, 0);
+    assert.equal((await hostState()).cleanupPending, 8);
+    assert.equal((await get("results")).status, 204);
+  });
+});
