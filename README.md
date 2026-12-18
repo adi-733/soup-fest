@@ -29,7 +29,7 @@ Use Node 22+, npm, and a Postgres 14+ development database or Neon branch. Creat
 3. Create a **public** Blob store and connect it to the project. Confirm `BLOB_READ_WRITE_TOKEN` is available. [Vercel Blob public storage](https://vercel.com/docs/vercel-blob/public-storage)
 4. Set the host passcode, session secret, and optional tally flag. Give previews separate database and Blob credentials when they will accept writes.
 5. Deploy. Run [schema.sql](schema.sql) once against the production database in the Neon SQL Editor. Apply it to each independent database that serves an environment.
-6. Open the public deployment URL and sign in at `/host`. Generate and print the slips at `/host/codes` from the hostname guests should use.
+6. Sign in at `/host`, then generate and print the slips at `/host/codes`. The printed address and QR code both point to [soupfest.vercel.app](https://soupfest.vercel.app).
 
 ## Party night
 

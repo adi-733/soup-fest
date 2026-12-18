@@ -1,14 +1,14 @@
-import { headers } from "next/headers";
+import "@fontsource/atkinson-hyperlegible-mono/latin-700.css";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { PrintButton } from "../../../components/host";
 import { isHost } from "../../../lib/server/auth";
 import { listCodes } from "../../../lib/server/host";
 
+const domain = "soupfest.vercel.app";
+
 export default async function CodesPage() {
   if (!(await isHost())) redirect("/host");
-  const request = await headers();
-  const host = request.get("host") ?? "localhost:3000";
-  const site = `${process.env.VERCEL ? "https" : "http"}://${host}`;
   const codes = await listCodes();
   return (
     <>
@@ -32,18 +32,29 @@ export default async function CodesPage() {
             const parts = /^([A-Z]+)([0-9]+)$/.exec(code);
             return (
               <article key={code} className="slip">
-                <strong>הצבעה לפסטיבל המרקים תשפ״ז</strong>
+                <strong>הצבעה לפסטיבל המרקים</strong>
                 <p className="code" dir="auto">
                   {parts ? (
                     <>
-                      {parts[1]}<span className="code-digits">{parts[2]}</span>
+                      {parts[1]}
+                      {parts[2]}
                     </>
                   ) : (
                     code
                   )}
                 </p>
-                <p dir="ltr">{site}</p>
-                <p>הצבעה אחת · 3 כפות</p>
+                <Image
+                  className="slip-qr"
+                  src="/qrcode-soupfest.png"
+                  alt="קוד לסריקה לפתיחת אתר ההצבעה"
+                  width={450}
+                  height={450}
+                  loading="eager"
+                  unoptimized
+                />
+                <p dir="ltr">
+                  <a href={`https://${domain}`}>{domain}</a>
+                </p>
               </article>
             );
           })}

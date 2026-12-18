@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
@@ -145,8 +145,11 @@ export function SubmitSoup() {
 }
 
 function PhotoPicker() {
+  const optionsId = useId();
+  const toggleButton = useRef<HTMLButtonElement>(null);
   const libraryInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [selection, setSelection] = useState<{
     source: "library" | "camera";
     filename: string;
@@ -164,20 +167,33 @@ function PhotoPicker() {
       source === "camera" ? libraryInput.current : cameraInput.current;
     if (other) other.value = "";
     setSelection({ source, filename: file.name });
+    if (optionsOpen) {
+      setOptionsOpen(false);
+      toggleButton.current?.focus();
+    }
   }
 
   return (
     <div className="photo-field" role="group" aria-label="תמונה">
       <span>תמונה</span>
-      <div className="photo-picker-options">
+      <button
+        ref={toggleButton}
+        type="button"
+        className="photo-source-toggle"
+        aria-controls={optionsId}
+        aria-expanded={optionsOpen}
+        onClick={() => setOptionsOpen((open) => !open)}
+      >
+        בחירת תמונה
+      </button>
+      <div id={optionsId} className="photo-picker-options" data-open={optionsOpen}>
         <label className="photo-picker">
-          בחירת תמונה
+          בחירה מקבצים
           <input
             ref={libraryInput}
             type="file"
             name="photo"
             accept="image/*"
-            required={selection?.source !== "camera"}
             onChange={(event) => choosePhoto("library", event.currentTarget)}
           />
         </label>
