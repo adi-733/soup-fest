@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
@@ -51,9 +51,7 @@ export function SubmitSoup() {
     setStage("prepare");
     try {
       const input = new FormData(event.currentTarget);
-      const file = [input.get("photo"), input.get("cameraPhoto")].find(
-        (entry): entry is File => entry instanceof File && entry.size > 0
-      );
+      const file = input.get("photo");
       const fields = new FormData();
       for (const field of ["soupName", "cookName"]) {
         const value = String(input.get(field) ?? "").trim();
@@ -71,7 +69,9 @@ export function SubmitSoup() {
       if (!fields.has("soupName") || !fields.has("cookName")) {
         throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
       }
-      if (!file) throw new ApiError("Choose a photo.", "invalid_photo");
+      if (!(file instanceof File) || !file.size) {
+        throw new ApiError("Choose a photo.", "invalid_photo");
+      }
       fields.set("photo", await preparePhoto(file), "photo.jpg");
       setStage("upload");
       const result = await upload<{ number: number }>("soups", fields, setPercentage);
@@ -145,71 +145,22 @@ export function SubmitSoup() {
 }
 
 function PhotoPicker() {
-  const optionsId = useId();
-  const toggleButton = useRef<HTMLButtonElement>(null);
-  const libraryInput = useRef<HTMLInputElement>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const [selection, setSelection] = useState<{
-    source: "library" | "camera";
-    filename: string;
-  }>();
-
-  function choosePhoto(source: "library" | "camera", input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file) {
-      setSelection((previous) =>
-        previous?.source === source ? undefined : previous
-      );
-      return;
-    }
-    const other =
-      source === "camera" ? libraryInput.current : cameraInput.current;
-    if (other) other.value = "";
-    setSelection({ source, filename: file.name });
-    if (optionsOpen) {
-      setOptionsOpen(false);
-      toggleButton.current?.focus();
-    }
-  }
+  const [filename, setFilename] = useState("");
 
   return (
     <div className="photo-field" role="group" aria-label="תמונה">
       <span>תמונה</span>
-      <button
-        ref={toggleButton}
-        type="button"
-        className="photo-source-toggle"
-        aria-controls={optionsId}
-        aria-expanded={optionsOpen}
-        onClick={() => setOptionsOpen((open) => !open)}
-      >
+      <label className="photo-picker">
         בחירת תמונה
-      </button>
-      <div id={optionsId} className="photo-picker-options" data-open={optionsOpen}>
-        <label className="photo-picker">
-          בחירה מקבצים
-          <input
-            ref={libraryInput}
-            type="file"
-            name="photo"
-            accept="image/*"
-            onChange={(event) => choosePhoto("library", event.currentTarget)}
-          />
-        </label>
-        <label className="photo-picker photo-picker--camera">
-          פתיחת מצלמה
-          <input
-            ref={cameraInput}
-            type="file"
-            name="cameraPhoto"
-            accept="image/*"
-            capture="environment"
-            onChange={(event) => choosePhoto("camera", event.currentTarget)}
-          />
-        </label>
-      </div>
-      <bdi aria-live="polite">{selection?.filename || "לא נבחרה תמונה"}</bdi>
+        <input
+          type="file"
+          name="photo"
+          accept="image/*"
+          required
+          onChange={(event) => setFilename(event.currentTarget.files?.[0]?.name ?? "")}
+        />
+      </label>
+      <bdi aria-live="polite">{filename || "לא נבחרה תמונה"}</bdi>
     </div>
   );
 }

@@ -53,14 +53,20 @@ export async function signOut() {
 export async function rateLimit(request: Request, scope: string, limit: number, seconds: number) {
   const forwarded = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() ?? "";
   const ip = hash(process.env.VERCEL && isIP(forwarded) ? forwarded : "local");
-  const { rows: [row] } = await db.query<{ attempts: number }>(
+  const { rows: [row] } = await db.query<{ attempts: number; bucket: string }>(
     `INSERT INTO rate_limits (scope, ip, bucket, attempts)
      VALUES ($1, $2, floor(extract(epoch FROM now()) / $3::int), 1)
      ON CONFLICT (scope, ip) DO UPDATE SET
        attempts = CASE WHEN rate_limits.bucket >= excluded.bucket THEN rate_limits.attempts + 1 ELSE 1 END,
        bucket = greatest(rate_limits.bucket, excluded.bucket)
-     RETURNING attempts`,
+     RETURNING attempts, bucket`,
     [scope, ip, seconds],
   );
   if (row.attempts > limit) throw new Problem(429, "rate_limited", "Too many attempts. Wait a minute and try again.");
+  return async () => {
+    await db.query(
+      "UPDATE rate_limits SET attempts = attempts - 1 WHERE scope = $1 AND ip = $2 AND bucket = $3 AND attempts > 0",
+      [scope, ip, row.bucket],
+    );
+  };
 }

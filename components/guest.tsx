@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
@@ -47,19 +47,46 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
   }>();
   const [thankYou, setThankYou] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<{ message: string; kind?: string }>();
   const pending = useRef(false);
+  const codeAlert = useRef<HTMLDivElement>(null);
   const selections = (soups.data ?? [])
     .filter((soup) => votes[soup.number] > 0)
     .map((soup) => ({ soup, spoons: votes[soup.number] }));
   const total = selections.reduce((sum, entry) => sum + entry.spoons, 0);
   const voting = version?.votingOpen && thankYou !== version.generation;
+  const showCodeForm = Boolean(voting && !review && soups.data?.length);
+  const codeProblem = problem?.kind === "used_code" || problem?.kind === "invalid_code";
+
+  useEffect(() => {
+    if (codeProblem && showCodeForm) codeAlert.current?.focus();
+  }, [codeProblem, showCodeForm]);
+
+  async function prepareReview() {
+    if (pending.current || total !== 3 || !code.trim() || !version || !voting) return;
+    const { generation } = version;
+    pending.current = true;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await post("ballots/check", { code, generation });
+      setReview({ id: crypto.randomUUID(), generation, selections, code });
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error : { message: errorMessage(error) });
+      if (error instanceof ApiError && ["stale_state", "voting_closed"].includes(error.kind)) {
+        live.refresh();
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     if (!review || pending.current) return;
     pending.current = true;
     setBusy(true);
-    setProblem("");
+    setProblem(undefined);
     try {
       await post("ballots", {
         requestId: review.id,
@@ -76,7 +103,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
       setCode("");
       live.refresh();
     } catch (error) {
-      setProblem(errorMessage(error));
+      setProblem(error instanceof ApiError ? error : { message: errorMessage(error) });
       if (
         error instanceof ApiError &&
         [
@@ -122,14 +149,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (total !== 3 || !code.trim() || !version || !voting) return;
-          setProblem("");
-          setReview({
-            id: crypto.randomUUID(),
-            generation: version.generation,
-            selections,
-            code,
-          });
+          void prepareReview();
         }}
       >
         <div className="grid">
@@ -149,6 +169,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                   soupNumber={soup.number}
                   selected={votes[soup.number] ?? 0}
                   remaining={3 - total}
+                  disabled={busy}
                   onChange={(value) =>
                     setVotes((previous) => ({
                       ...previous,
@@ -161,7 +182,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
             </article>
           ))}
         </div>
-        {voting && !review && !!soups.data?.length && (
+        {showCodeForm && (
           <fieldset>
             <legend>חולקו {total} מתוך 3 כפות</legend>
             <label className="voting-code">
@@ -170,14 +191,34 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                 dir="auto"
                 spellCheck={false}
                 required
+                disabled={busy}
                 maxLength={40}
                 value={code}
                 autoComplete="off"
                 autoCapitalize="characters"
-                onChange={(event) => setCode(event.target.value)}
+                aria-invalid={codeProblem || undefined}
+                aria-describedby={codeProblem ? "voting-code-error" : undefined}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                  setProblem(undefined);
+                }}
               />
             </label>
-            <button disabled={total !== 3 || !code.trim()}>המשך</button>
+            {codeProblem && (
+              <div
+                id="voting-code-error"
+                className="voting-code-error"
+                role="alert"
+                tabIndex={-1}
+                ref={codeAlert}
+              >
+                <strong dir="auto">{problem.message}</strong>
+                <p>יש להזין קוד אחר כדי להמשיך.</p>
+              </div>
+            )}
+            <button disabled={busy || total !== 3 || !code.trim()}>
+              {busy ? "בודקים את הקוד…" : "המשך"}
+            </button>
           </fieldset>
         )}
       </form>
@@ -206,9 +247,9 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
           </button>
         </section>
       )}
-      {problem && (
+      {problem && (!codeProblem || !showCodeForm) && (
         <p role="alert" dir="auto">
-          {problem}
+          {problem.message}
         </p>
       )}
     </section>
@@ -219,11 +260,13 @@ function SpoonPicker({
   soupNumber,
   selected,
   remaining,
+  disabled,
   onChange,
 }: {
   soupNumber: number;
   selected: number;
   remaining: number;
+  disabled: boolean;
   onChange: (value: number) => void;
 }) {
   return (
@@ -240,7 +283,7 @@ function SpoonPicker({
           data-filled={value <= selected}
           aria-label={spoonCount(value)}
           aria-pressed={value === selected}
-          disabled={value > selected + remaining}
+          disabled={disabled || value > selected + remaining}
           onClick={() => onChange(value)}
         >
           <svg

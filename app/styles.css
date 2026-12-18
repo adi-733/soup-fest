@@ -65,17 +65,17 @@ button {
   font-weight: 650;
 }
 
-button:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
+button:hover:not(:disabled, .spoon-button) { background: var(--ink); border-color: var(--ink); }
 button:disabled { color: var(--ink); background: var(--kraft); border-color: var(--line); cursor: default; }
 button + button { margin-inline-start: .25rem; }
 .actions button + button { margin-inline-start: 0; }
 input::placeholder { color: var(--olive); opacity: 1; }
 
 .photo-field { display: grid; gap: .25rem; margin-bottom: .75rem; }
-.photo-picker-options { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .photo-picker {
   position: relative;
+  justify-self: start;
   margin: 0;
   padding: .5rem .75rem;
   border: 1px solid var(--olive);
@@ -94,13 +94,6 @@ input::placeholder { color: var(--olive); opacity: 1; }
 }
 
 .photo-picker:focus-within { outline: .1875rem solid var(--ink); outline-offset: .1875rem; }
-
-.photo-source-toggle, .photo-picker--camera { display: none; }
-@media (pointer: coarse) {
-  .photo-source-toggle { display: inline-block; justify-self: start; }
-  .photo-picker-options[data-open="false"] { display: none; }
-  .photo-picker--camera { display: grid; }
-}
 
 .panel, article, fieldset {
   min-width: 0;
@@ -141,15 +134,12 @@ legend { padding-inline: .375rem; font-weight: 650; }
   padding: .375rem;
   color: var(--olive);
   background: var(--cream);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .spoon-picker .spoon-button[data-filled="true"] {
   color: var(--cream);
   background: var(--olive);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .spoon-picker .spoon-button:hover:not(:disabled) { border-color: var(--ink); }
 }
 
 .spoon-picker .spoon-button:disabled {
@@ -173,6 +163,19 @@ legend { padding-inline: .375rem; font-weight: 650; }
   background: var(--surface);
   color: var(--ink);
 }
+
+.voting-code input[aria-invalid="true"] { border: 2px solid var(--orange); }
+.voting-code-error {
+  max-width: 30rem;
+  margin: 0 0 .75rem;
+  padding: .75rem 1rem;
+  border: 2px solid var(--orange);
+  border-inline-start-width: .375rem;
+  border-radius: .375rem;
+  background: var(--kraft);
+}
+.voting-code-error strong { display: block; font-size: 1.2rem; text-align: start; }
+.voting-code-error p { margin: .25rem 0 0; }
 
 progress { accent-color: var(--olive); }
 

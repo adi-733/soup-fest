@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { z } from "zod";
 import { hash } from "./auth";
-import { bump, mutate, type EventRow } from "./db";
+import { bump, db, mutate, type EventRow } from "./db";
 import { ballot, count, parse, Problem } from "./validation";
 
 const words = [
@@ -63,6 +63,43 @@ export function requireIdle(event: EventRow) {
     );
 }
 
+function requireUnusedCode(used: boolean) {
+  if (used) throw new Problem(409, "used_code", "כבר השתמשו בקוד הזה!");
+}
+
+function requireKnownCode(exists: boolean) {
+  if (!exists) throw new Problem(400, "invalid_code", "קוד לא קיים");
+}
+
+export async function checkBallotCode(code: string, generation: string) {
+  const {
+    rows: [event],
+  } = await db.query<{
+    generation: string;
+    voting_open: boolean;
+    code_exists: boolean;
+    used: boolean;
+  }>(
+    `SELECT generation, voting_open,
+       EXISTS (SELECT 1 FROM voting_codes WHERE code = $1) AS code_exists,
+       EXISTS (SELECT 1 FROM ballots WHERE code = $1) AS used
+     FROM event WHERE id = 1`,
+    [code]
+  );
+  if (event.generation !== generation) {
+    throw new Problem(
+      409,
+      "stale_state",
+      "The event changed. Review your ballot again."
+    );
+  }
+  if (!event.voting_open) {
+    throw new Problem(409, "voting_closed", "ההצבעה עוד לא התחילה.");
+  }
+  requireKnownCode(event.code_exists);
+  requireUnusedCode(event.used);
+}
+
 export async function castBallot(
   input: z.output<typeof ballot>,
   requestId: string,
@@ -103,13 +140,11 @@ export async function castBallot(
       "SELECT 1 FROM voting_codes WHERE code = $1",
       [code]
     );
-    if (!found.rowCount)
-      throw new Problem(400, "invalid_code", "That code didn't work.");
+    requireKnownCode(Boolean(found.rowCount));
     const used = await client.query("SELECT 1 FROM ballots WHERE code = $1", [
       code,
     ]);
-    if (used.rowCount)
-      throw new Problem(409, "used_code", "That code has already been used.");
+    requireUnusedCode(Boolean(used.rowCount));
     const numbers = allocations.map((entry) => entry.number);
     const soups = await client.query(
       "SELECT number FROM soups WHERE NOT deleted AND number = ANY($1::int[])",

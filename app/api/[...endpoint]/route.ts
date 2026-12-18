@@ -34,6 +34,7 @@ import {
 } from "../../../lib/server/validation";
 import {
   castBallot,
+  checkBallotCode,
   generateCodes,
   requireIdle,
   resetCode,
@@ -226,6 +227,14 @@ export async function POST(request: Request, context: Context) {
         return json(
           await createSoup(input, await photoFrom(fields.get("photo")))
         );
+      }
+      case "ballots/check": {
+        const releaseAttempt = await rateLimit(request, "vote", 45, 60);
+        const input = parse(z.strictObject({ code, generation: key }), await body(request));
+        await checkBallotCode(input.code, input.generation);
+        // Failed checks count against the same limit as ballot submissions.
+        await releaseAttempt();
+        return json({ ok: true });
       }
       case "ballots": {
         await rateLimit(request, "vote", 45, 60);

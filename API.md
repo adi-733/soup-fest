@@ -19,6 +19,7 @@ Reveal phases are `countdown`, `drumroll`, `revealed`, and `finished`. The count
 | Request | Payload | Success | Other errors |
 | --- | --- | --- | --- |
 | `POST /soups` | Multipart `cookName`, `soupName`, `photo`, `key` (client UUID), `token` (64 lowercase hex characters from 32 random bytes), and `generation` from /version | `{number, revision}`. Retry with the same key and token. | `400 invalid_photo`, `404 soup_missing` for an invalid token on an existing key, `409 submissions_closed/stale_state/reveal_active`, `410 soup_deleted`, `503 upload_failed` |
+| `POST /ballots/check` | `{code, generation}` | `{ok: true}` for a valid, unused code. Checks the code without reserving it. | `400 invalid_code`, `409 used_code/voting_closed/stale_state` |
 | `POST /ballots` | `{code, generation, requestId, allocations: [{number, spoons}]}`. Request ID is a client UUID. Use one allocation per soup, non-negative integer spoons, exactly 3 total, and the generation from /version. | `{ok: true}`. Retry the same payload and request ID on a connection failure. | `400 invalid_code/unknown_soup`, `409 used_code/voting_closed/stale_state/ballot_voided` |
 
 New voting codes use a simple English vegetable or soup name followed immediately by one or two digits, for example `PEA7` or `STEW23`. Previously issued codes remain valid.

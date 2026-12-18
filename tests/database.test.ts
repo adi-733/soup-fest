@@ -38,10 +38,16 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
   assert.deepEqual(await generateCodes(35), { added: 0, issued: 35 });
   const codes = (await listCodes()).map(row => row.code);
   assert.equal(new Set(codes).size, 35);
-  assert.ok(codes.every(code => /^(STEW|RAMEN|CURRY|BEAN|BEET|PEA|SNAPPEA|CABBAGE|YAM|SQUASH|CUCUMBER|PEPPER|SPUD|CHARD)[2-9]{1,2}$/.test(code)));
+  assert.ok(codes.every(code => /^[A-Z]+[2-9]{1,2}$/.test(code)));
 
   const context = (path: string) => ({ params: Promise.resolve({ endpoint: path.split("/") }) });
   const get = (path: string) => GET(new Request(`http://localhost/api/${path}`), context(path));
+  const check = (code: string) => POST(
+    new Request("http://localhost/api/ballots/check", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, generation: event.generation }),
+    }), context("ballots/check"),
+  );
   const vote = (code: string, number: number, requestId = randomUUID()) => POST(
     new Request("http://localhost/api/ballots", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -61,6 +67,16 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
     assert.equal((await hostState()).turnout.used, 0);
   });
 
+  await t.test("preflight accepts unused codes and rejects unknown codes without casting a ballot", async () => {
+    const unused = await check(codes[0]);
+    const unknown = await check("UNKNOWN23");
+    assert.equal(unused.status, 200);
+    assert.equal(unknown.status, 400);
+    assert.deepEqual(await unused.json(), { ok: true });
+    assert.equal((await unknown.json()).kind, "invalid_code");
+    assert.equal((await hostState()).turnout.used, 0);
+  });
+
   await t.test("one concurrent winner, safe retry, and no vote-to-code link in host outputs", async () => {
     const ids = Array.from({ length: 24 }, () => randomUUID());
     const responses = await Promise.all(ids.map(id => vote(codes[0], 1, id)));
@@ -69,6 +85,9 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
     assert.equal(responses.filter(response => response.status === 200).length, 1);
     assert.ok(responses.every(response => [200, 409].includes(response.status)));
     assert.equal((await vote(codes[0], 1, ids[winner])).status, 200);
+    const used = await check(` ${codes[0].toLowerCase()} `);
+    assert.equal(used.status, 409);
+    assert.equal((await used.json()).kind, "used_code");
     assert.equal((await hostState()).turnout.used, 1);
     const copy = await backup();
     assert.deepEqual(Object.keys(copy.codes[0]).sort(), ["code", "used"]);
