@@ -72,10 +72,10 @@ button + button { margin-inline-start: .25rem; }
 input::placeholder { color: var(--olive); opacity: 1; }
 
 .photo-field { display: grid; gap: .25rem; margin-bottom: .75rem; }
+.photo-picker-options { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .photo-picker {
   position: relative;
-  justify-self: start;
   margin: 0;
   padding: .5rem .75rem;
   border: 1px solid var(--olive);
@@ -94,6 +94,13 @@ input::placeholder { color: var(--olive); opacity: 1; }
 }
 
 .photo-picker:focus-within { outline: .1875rem solid var(--ink); outline-offset: .1875rem; }
+
+.photo-picker--camera, .photo-label-mobile { display: none; }
+@media (pointer: coarse) {
+  .photo-picker--camera { display: grid; }
+  .photo-label-mobile { display: inline; }
+  .photo-label-desktop { display: none; }
+}
 
 .panel, article, fieldset {
   min-width: 0;

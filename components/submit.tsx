@@ -51,7 +51,9 @@ export function SubmitSoup() {
     setStage("prepare");
     try {
       const input = new FormData(event.currentTarget);
-      const file = input.get("photo");
+      const file = [input.get("photo"), input.get("cameraPhoto")].find(
+        (entry): entry is File => entry instanceof File && entry.size > 0
+      );
       const fields = new FormData();
       for (const field of ["soupName", "cookName"]) {
         const value = String(input.get(field) ?? "").trim();
@@ -69,7 +71,7 @@ export function SubmitSoup() {
       if (!fields.has("soupName") || !fields.has("cookName")) {
         throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
       }
-      if (!(file instanceof File) || !file.size) {
+      if (!file) {
         throw new ApiError("Choose a photo.", "invalid_photo");
       }
       fields.set("photo", await preparePhoto(file), "photo.jpg");
@@ -145,22 +147,53 @@ export function SubmitSoup() {
 }
 
 function PhotoPicker() {
-  const [filename, setFilename] = useState("");
+  const galleryInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState<{
+    source: "gallery" | "camera";
+    filename: string;
+  }>();
+
+  function choosePhoto(source: "gallery" | "camera", input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file?.size) {
+      setSelection((previous) => previous?.source === source ? undefined : previous);
+      return;
+    }
+    const other = source === "camera" ? galleryInput.current : cameraInput.current;
+    if (other) other.value = "";
+    setSelection({ source, filename: file.name });
+  }
 
   return (
     <div className="photo-field" role="group" aria-label="תמונה">
       <span>תמונה</span>
-      <label className="photo-picker">
-        בחירת תמונה
-        <input
-          type="file"
-          name="photo"
-          accept="image/*"
-          required
-          onChange={(event) => setFilename(event.currentTarget.files?.[0]?.name ?? "")}
-        />
-      </label>
-      <bdi aria-live="polite">{filename || "לא נבחרה תמונה"}</bdi>
+      <div className="photo-picker-options">
+        <label className="photo-picker">
+          <span className="photo-label-desktop">בחירת תמונה</span>
+          <span className="photo-label-mobile">בחירה מגלריה</span>
+          <input
+            ref={galleryInput}
+            type="file"
+            name="photo"
+            accept="image/*"
+            required={selection?.source !== "camera"}
+            onChange={(event) => choosePhoto("gallery", event.currentTarget)}
+          />
+        </label>
+        <label className="photo-picker photo-picker--camera">
+          פתיחת מצלמה
+          <input
+            ref={cameraInput}
+            type="file"
+            name="cameraPhoto"
+            accept="image/*"
+            capture="environment"
+            onChange={(event) => choosePhoto("camera", event.currentTarget)}
+          />
+        </label>
+      </div>
+      <bdi aria-live="polite">{selection?.filename || "לא נבחרה תמונה"}</bdi>
     </div>
   );
 }
