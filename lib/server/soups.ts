@@ -1,20 +1,11 @@
 import type { PoolClient } from "pg";
-import type { HostSoup, Soup } from "../types";
+import type { Soup } from "../types";
 import { equal, hash } from "./auth";
 import { bump, db, mutate, type EventRow } from "./db";
 import { cleanBlobs, type Uploaded } from "./photos";
 import { soupFields } from "./reveal";
 import { Problem } from "./validation";
 import { requireIdle } from "./voting";
-
-type Stored = HostSoup & { editHash: string; deleted: boolean };
-const ownerFields = `${soupFields}, revision, edit_hash AS "editHash", deleted`;
-
-function authorize(row: { editHash: string } | undefined, token: string) {
-  if (!row || !equal(row.editHash, hash(token))) {
-    throw new Problem(404, "soup_missing", "This submission couldn't be found.");
-  }
-}
 
 export async function gallery() {
   const { rows } = await db.query<Soup>(
@@ -27,7 +18,7 @@ export async function existingSubmission(key: string, token: string) {
   return existingSubmissionWith(db, key, token);
 }
 
-export async function attach(client: PoolClient, photo: Uploaded) {
+async function attach(client: PoolClient, photo: Uploaded) {
   const removed = await client.query(
     "DELETE FROM blob_cleanup WHERE target = ANY($1::text[]) AND ready_at > now()",
     [photo.paths]
@@ -112,103 +103,33 @@ async function existingSubmissionWith(
     [key]
   );
   if (!row) return null;
-  authorize(row, token);
+  if (!equal(row.editHash, hash(token))) {
+    throw new Problem(404, "soup_missing", "This submission couldn't be found.");
+  }
   if (row.deleted) throw new Problem(410, "soup_deleted", "That submission was deleted.");
   return { number: row.number, revision: row.revision };
 }
 
-async function queuePhotos(client: PoolClient, row: Soup) {
+async function queuePhotos(client: PoolClient, row: Pick<Soup, "photoUrl" | "thumbnailUrl">) {
   await client.query(
     "INSERT INTO blob_cleanup (target) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING",
     [[row.photoUrl, row.thumbnailUrl]]
   );
 }
 
-async function ownerRow(
-  client: PoolClient | typeof db,
-  number: number,
-  token: string
-) {
-  const {
-    rows: [row],
-  } = await client.query<Stored>(
-    `SELECT ${ownerFields} FROM soups WHERE number = $1`,
-    [number]
-  );
-  authorize(row, token);
-  return row;
-}
-
-export async function ownerStatus(number: number, token: string) {
-  const row = await ownerRow(db, number, token);
-  if (row.deleted) throw new Problem(410, "soup_deleted", "That submission was deleted.");
-  return { number: row.number, revision: row.revision, soupName: row.soupName };
-}
-
-export async function editSoup(
-  number: number,
-  token: string,
-  revision: number,
-  changes: {
-    soupName?: string;
-    cookName?: string;
-  },
-  photo?: Uploaded
-) {
-  try {
-    return await mutate(async (client, event) => {
-      requireIdle(event);
-      if (!event.submissions_open)
-        throw new Problem(409, "submissions_closed", "Submissions are closed.");
-      const row = await ownerRow(client, number, token);
-      if (row.deleted) throw new Problem(410, "soup_deleted", "That submission was deleted.");
-      if (row.revision !== revision)
-        throw new Problem(
-          409,
-          "stale_soup",
-          "The soup changed. Refresh and try again."
-        );
-      if (photo) {
-        await attach(client, photo);
-        await queuePhotos(client, row);
-      }
-      const {
-        rows: [updated],
-      } = await client.query<{ revision: number }>(
-        `UPDATE soups SET soup_name = COALESCE($2, soup_name), cook_name = COALESCE($3, cook_name),
-           photo_url = COALESCE($4, photo_url), thumbnail_url = COALESCE($5, thumbnail_url),
-           revision = revision + 1 WHERE number = $1 RETURNING revision`,
-        [
-          number,
-          changes.soupName,
-          changes.cookName,
-          photo?.photoUrl,
-          photo?.thumbnailUrl,
-        ]
-      );
-      await bump(client);
-      return { number, revision: updated.revision };
-    });
-  } finally {
-    if (photo) await releaseUnused(photo).catch(() => {});
-  }
-}
-
 export async function removeSoup(
   client: PoolClient,
   event: EventRow,
   number: number,
-  confirmed: boolean,
-  token?: string
+  confirmed: boolean
 ) {
   requireIdle(event);
   const {
     rows: [row],
-  } = await client.query<Stored>(
-    `SELECT ${ownerFields} FROM soups WHERE number = $1`,
+  } = await client.query<Pick<Soup, "photoUrl" | "thumbnailUrl"> & { deleted: boolean }>(
+    'SELECT photo_url AS "photoUrl", thumbnail_url AS "thumbnailUrl", deleted FROM soups WHERE number = $1',
     [number]
   );
-  if (token) authorize(row, token);
   if (!row) throw new Problem(404, "soup_missing", "This submission couldn't be found.");
   if (row.deleted) return { voided: 0 };
   const {

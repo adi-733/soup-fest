@@ -99,7 +99,6 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
 
   return (
     <section aria-label="גלריה והצבעה">
-      <h2>המרקים</h2>
       {version?.submissionsOpen}
       {soups.problem && (
         <p role="alert" dir="auto">
@@ -107,7 +106,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
         </p>
       )}
       {version && !version.votingOpen && <p>ההצבעה עוד לא התחילה</p>}
-      {voting && <p>ברשותך שלוש כפות לחלק למרקים שאהבת</p>}
+      {voting && <p>ברשותך שלוש כפות לחלק למרקים שאהבת!</p>}
       {thankYou && thankYou === version?.generation && (
         <div role="status">
           <h2>תודה על ההצבעה!</h2>
@@ -153,7 +152,8 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                   onChange={(value) =>
                     setVotes((previous) => ({
                       ...previous,
-                      [soup.number]: value,
+                      [soup.number]:
+                        previous[soup.number] === value ? 0 : value,
                     }))
                   }
                 />
@@ -177,7 +177,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                 onChange={(event) => setCode(event.target.value)}
               />
             </label>
-            <button disabled={total !== 3 || !code.trim()}>בדיקת ההצבעה</button>
+            <button disabled={total !== 3 || !code.trim()}>המשך</button>
           </fieldset>
         )}
       </form>
@@ -241,7 +241,7 @@ function SpoonPicker({
           aria-label={spoonCount(value)}
           aria-pressed={value === selected}
           disabled={value > selected + remaining}
-          onClick={() => onChange(value === selected ? 0 : value)}
+          onClick={() => onChange(value)}
         >
           <svg
             className="spoon-drawing"

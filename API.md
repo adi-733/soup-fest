@@ -19,14 +19,11 @@ Reveal phases are `countdown`, `drumroll`, `revealed`, and `finished`. The count
 | Request | Payload | Success | Other errors |
 | --- | --- | --- | --- |
 | `POST /soups` | Multipart `cookName`, `soupName`, `photo`, `key` (client UUID), `token` (64 lowercase hex characters from 32 random bytes), and `generation` from /version | `{number, revision}`. Retry with the same key and token. | `400 invalid_photo`, `404 soup_missing` for an invalid token on an existing key, `409 submissions_closed/stale_state/reveal_active`, `410 soup_deleted`, `503 upload_failed` |
-| `POST /soups/owner` | `{number, token}` | `{number, revision, soupName}` | `404 soup_missing`, `410 soup_deleted` |
-| `POST /soups/edit` | Multipart `number`, `token`, `revision`, and at least one of `cookName`, `soupName`, `photo` | `{number, revision}` with the new revision | `400 invalid_photo`, `404 soup_missing`, `409 stale_soup/submissions_closed/reveal_active`, `410 soup_deleted`, `503 upload_failed` |
-| `POST /soups/delete` | `{number, token, confirmed: true}` | `{ok: true}`. Voids any affected ballots. | `404 soup_missing`, `409 confirm_void/reveal_active` |
 | `POST /ballots` | `{code, generation, requestId, allocations: [{number, spoons}]}`. Request ID is a client UUID. Use one allocation per soup, non-negative integer spoons, exactly 3 total, and the generation from /version. | `{ok: true}`. Retry the same payload and request ID on a connection failure. | `400 invalid_code/unknown_soup`, `409 used_code/voting_closed/stale_state/ballot_voided` |
 
 New voting codes use a simple English vegetable or soup name followed immediately by one or two digits, for example `PEA7` or `STEW23`. Previously issued codes remain valid.
 
-Keep the submission key and token client-side before the first upload so a lost response can be retried. Use the owner endpoint to refresh a revision after an ambiguous edit response.
+Keep the submission key and token client-side before the first upload so a lost response can be retried. Soup renaming and deletion require a signed-in host and use `POST /host/action`.
 
 ## Host endpoints
 

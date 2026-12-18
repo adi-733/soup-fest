@@ -33,13 +33,13 @@ Use Node 22+, npm, and a Postgres 14+ development database or Neon branch. Creat
 
 ## Party night
 
-- Guests submit at `/submit`. The browser keeps a private edit token that can rename, change the cook name, replace the photo, or delete the submission. The edit token stays with that browser and site.
+- Guests submit at `/submit`. Signed-in managers can rename or delete soups in `/host`.
 - Open voting in `/host` when ready. Both guests and the projector poll a small version endpoint every 4 seconds and fetch updated data after a change.
 - Open `/screen` on the projector and start the reveal from `/host`. It closes submissions and voting, snapshots scores, and starts the 10-second countdown. Use Next to drumroll and reveal each placing, then finish.
 - Download a JSON backup in `/host` after the reveal finishes for full aggregate scores. Earlier downloads contain soup records and code usage plus scores already visible under the reveal or tally setting. The download references photos by URL. For a photo archive, save the images before deleting soups or resetting the event. The JSON is an export for reference and has no import flow.
 - Reset reveal returns the screen to waiting and preserves votes. Reopen voting or submissions in the host view when needed. Reset everything requires typing `איפוס פסטיבל המרקים` and clears the event and its photos.
 
-Postgres stores soups, hashed edit tokens, voting codes, ballots, rate limits, and the reveal state. Blob stores JPEGs and thumbnails under independent random paths. Deletion queues file removal in Postgres, tries it immediately, and allows retries from the host view or `npm run cleanup`. An upload interrupted by process termination becomes eligible for cleanup after 15 minutes. Vercel's CDN can continue serving a deleted image briefly from its cache. [Vercel Blob SDK deletion behavior](https://vercel.com/docs/vercel-blob/using-blob-sdk#del)
+Postgres stores soups, hashed submission retry tokens, voting codes, ballots, rate limits, and the reveal state. Blob stores JPEGs and thumbnails under independent random paths. Deletion queues file removal in Postgres, tries it immediately, and allows retries from the host view or `npm run cleanup`. An upload interrupted by process termination becomes eligible for cleanup after 15 minutes. Vercel's CDN can continue serving a deleted image briefly from its cache. [Vercel Blob SDK deletion behavior](https://vercel.com/docs/vercel-blob/using-blob-sdk#del)
 
 ## Rehearse and verify
 

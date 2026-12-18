@@ -16,10 +16,8 @@ import {
 } from "../../../lib/server/reveal";
 import {
   createSoup,
-  editSoup,
   existingSubmission,
   gallery,
-  ownerStatus,
   removeSoup,
   resetEvent,
 } from "../../../lib/server/soups";
@@ -228,71 +226,6 @@ export async function POST(request: Request, context: Context) {
         return json(
           await createSoup(input, await photoFrom(fields.get("photo")))
         );
-      }
-      case "soups/owner": {
-        const input = parse(
-          z.strictObject({ number, token }),
-          await body(request)
-        );
-        return json(await ownerStatus(input.number, input.token));
-      }
-      case "soups/edit": {
-        await rateLimit(request, "submit", 45, 60);
-        const fields = await form(request);
-        const target = parse(
-          z.strictObject({ number, token, revision: number }),
-          {
-            number: Number(fields.get("number")),
-            revision: Number(fields.get("revision")),
-            token: fields.get("token"),
-          }
-        );
-        const changes = {
-          soupName: fields.has("soupName")
-            ? parse(name, fields.get("soupName"))
-            : undefined,
-          cookName: fields.has("cookName")
-            ? parse(name, fields.get("cookName"))
-            : undefined,
-        };
-        await ownerStatus(target.number, target.token);
-        if (!changes.soupName && !changes.cookName && !fields.has("photo")) {
-          throw new Problem(
-            400,
-            "invalid_input",
-            "Enter a change before saving."
-          );
-        }
-        const photo = fields.has("photo")
-          ? await photoFrom(fields.get("photo"))
-          : undefined;
-        return json(
-          await editSoup(
-            target.number,
-            target.token,
-            target.revision,
-            changes,
-            photo
-          )
-        );
-      }
-      case "soups/delete": {
-        await rateLimit(request, "submit", 45, 60);
-        const input = parse(
-          z.strictObject({ number, token, confirmed: confirm }),
-          await body(request)
-        );
-        if (!input.confirmed)
-          throw new Problem(
-            409,
-            "confirm_void",
-            "Deleting your soup also voids any ballots that included it. Confirm deletion to continue."
-          );
-        await mutate((client, event) =>
-          removeSoup(client, event, input.number, true, input.token)
-        );
-        await cleanBlobs();
-        return json({ ok: true });
       }
       case "ballots": {
         await rateLimit(request, "vote", 45, 60);

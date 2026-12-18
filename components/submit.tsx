@@ -1,19 +1,15 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
-  post,
   upload,
   useVersion,
 } from "../lib/client";
 import { preparePhoto } from "../lib/client-photo";
 
-type Owner = { number: number; token: string; generation: string };
 type Pending = { key: string; token: string; generation: string };
-type Editing = Owner & { revision: number; soupName: string };
-const ownerKey = "soup-fest-owners";
 const pendingKey = "soup-fest-pending";
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -38,21 +34,12 @@ function makePending(generation: string): Pending {
 
 export function SubmitSoup() {
   const { version, problem: liveProblem, refresh } = useVersion();
-  const [owners, setOwners] = useState<Owner[]>([]);
-  const [edit, setEdit] = useState<Editing>();
   const [stage, setStage] = useState<"idle" | "prepare" | "upload">("idle");
   const [percentage, setPercentage] = useState(0);
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState("");
   const [formKey, setFormKey] = useState(0);
   const pendingRequest = useRef(false);
-
-  useEffect(() => setOwners(readLocal<Owner[]>(ownerKey, [])), []);
-
-  function saveOwners(next: Owner[]) {
-    localStorage.setItem(ownerKey, JSON.stringify(next));
-    setOwners(next);
-  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,116 +51,38 @@ export function SubmitSoup() {
     setStage("prepare");
     try {
       const input = new FormData(event.currentTarget);
-      const file = input.get("photo");
+      const file = [input.get("photo"), input.get("cameraPhoto")].find(
+        (entry): entry is File => entry instanceof File && entry.size > 0
+      );
       const fields = new FormData();
       for (const field of ["soupName", "cookName"]) {
         const value = String(input.get(field) ?? "").trim();
         if (value) fields.set(field, value);
       }
-      let pending: Pending | undefined;
-      if (edit) {
-        fields.set("number", String(edit.number));
-        fields.set("revision", String(edit.revision));
-        fields.set("token", edit.token);
-        if (fields.get("soupName") === edit.soupName) fields.delete("soupName");
-      } else {
-        const saved = readLocal<Pending | null>(pendingKey, null);
-        pending =
-          saved?.generation === version.generation
-            ? saved
-            : makePending(version.generation);
-        localStorage.setItem(pendingKey, JSON.stringify(pending));
-        for (const [key, value] of Object.entries(pending))
-          fields.set(key, value);
-        if (!fields.has("soupName") || !fields.has("cookName")) {
-          throw new ApiError(
-            "Enter a soup name and a cook name.",
-            "invalid_input"
-          );
-        }
+      const saved = readLocal<Pending | null>(pendingKey, null);
+      const pending =
+        saved?.generation === version.generation
+          ? saved
+          : makePending(version.generation);
+      localStorage.setItem(pendingKey, JSON.stringify(pending));
+      for (const [key, value] of Object.entries(pending)) {
+        fields.set(key, value);
       }
-      if (file instanceof File && file.size) {
-        fields.set("photo", await preparePhoto(file), "photo.jpg");
-      } else if (!edit) {
-        throw new ApiError("Choose a photo.", "invalid_photo");
+      if (!fields.has("soupName") || !fields.has("cookName")) {
+        throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
       }
+      if (!file) throw new ApiError("Choose a photo.", "invalid_photo");
+      fields.set("photo", await preparePhoto(file), "photo.jpg");
       setStage("upload");
-      const result = await upload<{ number: number; revision: number }>(
-        edit ? "soups/edit" : "soups",
-        fields,
-        setPercentage
-      );
-      if (pending) {
-        const current = readLocal<Owner[]>(ownerKey, []);
-        saveOwners([
-          ...current.filter(
-            (owner) =>
-              owner.generation === pending.generation &&
-              owner.number !== result.number
-          ),
-          {
-            number: result.number,
-            token: pending.token,
-            generation: pending.generation,
-          },
-        ]);
-        localStorage.removeItem(pendingKey);
-      }
-      setMessage(
-        edit
-          ? `מרק ${result.number} עודכן.`
-          : `מרק ${result.number} נכנס להצבעה!`
-      );
-      setEdit(undefined);
+      const result = await upload<{ number: number }>("soups", fields, setPercentage);
+      localStorage.removeItem(pendingKey);
+      setMessage(`מרק ${result.number} נכנס להצבעה!`);
       setFormKey((key) => key + 1);
       refresh();
     } catch (error) {
       setProblem(errorMessage(error));
     } finally {
       setStage("idle");
-      pendingRequest.current = false;
-    }
-  }
-
-  async function editOwner(owner: Owner) {
-    setProblem("");
-    setMessage("");
-    try {
-      const status = await post<{ revision: number; soupName: string }>(
-        "soups/owner",
-        {
-          number: owner.number,
-          token: owner.token,
-        }
-      );
-      setEdit({ ...owner, ...status });
-      setFormKey((key) => key + 1);
-    } catch (error) {
-      setProblem(errorMessage(error));
-    }
-  }
-
-  async function deleteOwner(owner: Owner) {
-    if (pendingRequest.current) return;
-    pendingRequest.current = true;
-    setProblem("");
-    try {
-      await post("soups/delete", {
-        number: owner.number,
-        token: owner.token,
-        confirmed: true,
-      });
-      saveOwners(
-        readLocal<Owner[]>(ownerKey, []).filter(
-          (entry) => entry.token !== owner.token
-        )
-      );
-      if (edit?.token === owner.token) setEdit(undefined);
-      setMessage(`מרק ${owner.number} נמחק.`);
-      refresh();
-    } catch (error) {
-      setProblem(errorMessage(error));
-    } finally {
       pendingRequest.current = false;
     }
   }
@@ -190,19 +99,15 @@ export function SubmitSoup() {
           className="panel"
           onSubmit={(event) => void save(event)}
         >
-          {edit && <h2>עריכת מרק {edit.number}</h2>}
           <fieldset disabled={busy}>
             <label>
-              שם מלא{" "}
+              שם{" "}
               <input
                 dir="auto"
                 name="cookName"
                 autoComplete="name"
                 maxLength={80}
-                required={!edit}
-                placeholder={
-                  edit ? "אפשר להשאיר ריק כדי לשמור את השם הקיים" : undefined
-                }
+                required
               />
             </label>
             <label>
@@ -211,24 +116,12 @@ export function SubmitSoup() {
                 dir="auto"
                 name="soupName"
                 maxLength={80}
-                defaultValue={edit?.soupName}
                 required
               />
             </label>
 
-            <PhotoPicker editing={Boolean(edit)} />
-            <button>{edit ? "שמירת שינויים" : "העלאת המרק"}</button>
-            {edit && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEdit(undefined);
-                  setFormKey((key) => key + 1);
-                }}
-              >
-                ביטול עריכה
-              </button>
-            )}
+            <PhotoPicker />
+            <button>העלאת המרק</button>
           </fieldset>
         </form>
       )}
@@ -241,61 +134,66 @@ export function SubmitSoup() {
             : `מעלים את התמונה · ${percentage}%`}
         </p>
       )}
-      {(problem || liveProblem) && <p role="alert" dir="auto">{problem || liveProblem}</p>}
-      {message && <p role="status">{message}</p>}
-      {owners.some((owner) => owner.generation === version?.generation) && (
-        <section>
-          <h2>המרקים שלך</h2>
-          <ul>
-            {owners
-              .filter((owner) => owner.generation === version?.generation)
-              .map((owner) => (
-                <li key={owner.token}>
-                  מרק {owner.number}{" "}
-                  <button
-                    disabled={busy || !version?.submissionsOpen}
-                    onClick={() => void editOwner(owner)}
-                  >
-                    עריכה
-                  </button>{" "}
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `למחוק את מרק ${owner.number}? כל הצבעה שכללה אותו תבוטל.`
-                        )
-                      )
-                        void deleteOwner(owner);
-                    }}
-                  >
-                    מחיקה
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </section>
+      {(problem || liveProblem) && (
+        <p role="alert" dir="auto">
+          {problem || liveProblem}
+        </p>
       )}
+      {message && <p role="status">{message}</p>}
     </>
   );
 }
 
-function PhotoPicker({ editing }: { editing: boolean }) {
-  const [filename, setFilename] = useState("");
+function PhotoPicker() {
+  const libraryInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState<{
+    source: "library" | "camera";
+    filename: string;
+  }>();
+
+  function choosePhoto(source: "library" | "camera", input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) {
+      setSelection((previous) =>
+        previous?.source === source ? undefined : previous
+      );
+      return;
+    }
+    const other =
+      source === "camera" ? libraryInput.current : cameraInput.current;
+    if (other) other.value = "";
+    setSelection({ source, filename: file.name });
+  }
+
   return (
-    <label>
-      {editing ? "תמונה חלופית (לא חובה)" : "תמונה"}
-      <span className="photo-picker">
-        <span aria-hidden="true">בחירת תמונה</span>
-        <input
-          type="file"
-          name="photo"
-          accept="image/*"
-          required={!editing}
-          onChange={(event) => setFilename(event.target.files?.[0]?.name ?? "")}
-        />
-      </span>
-      <bdi aria-live="polite">{filename || "לא נבחרה תמונה"}</bdi>
-    </label>
+    <div className="photo-field" role="group" aria-label="תמונה">
+      <span>תמונה</span>
+      <div className="photo-picker-options">
+        <label className="photo-picker">
+          בחירת תמונה
+          <input
+            ref={libraryInput}
+            type="file"
+            name="photo"
+            accept="image/*"
+            required={selection?.source !== "camera"}
+            onChange={(event) => choosePhoto("library", event.currentTarget)}
+          />
+        </label>
+        <label className="photo-picker photo-picker--camera">
+          פתיחת מצלמה
+          <input
+            ref={cameraInput}
+            type="file"
+            name="cameraPhoto"
+            accept="image/*"
+            capture="environment"
+            onChange={(event) => choosePhoto("camera", event.currentTarget)}
+          />
+        </label>
+      </div>
+      <bdi aria-live="polite">{selection?.filename || "לא נבחרה תמונה"}</bdi>
+    </div>
   );
 }

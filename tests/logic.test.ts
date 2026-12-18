@@ -6,6 +6,29 @@ import { processPhoto } from "../lib/server/photos";
 import { podiumFor } from "../lib/server/reveal";
 import { ballot } from "../lib/server/validation";
 
+test("the former guest soup management routes are unavailable", async () => {
+  const { POST } = await import("../app/api/[...endpoint]/route");
+  const token = "a".repeat(64);
+  const edit = new FormData();
+  edit.set("number", "1");
+  edit.set("token", token);
+  edit.set("revision", "1");
+  edit.set("soupName", "Updated soup");
+
+  for (const [action, body] of [
+    ["owner", JSON.stringify({ number: 1, token })],
+    ["edit", edit],
+    ["delete", JSON.stringify({ number: 1, token, confirmed: true })],
+  ] as const) {
+    const response = await POST(
+      new Request(`http://localhost/api/soups/${action}`, { method: "POST", body }),
+      { params: Promise.resolve({ endpoint: ["soups", action] }) },
+    );
+    assert.equal(response.status, 404, action);
+    assert.equal((await response.json()).kind, "not_found");
+  }
+});
+
 const valid = { code: "  sTeW23  ", allocations: [{ number: 4, spoons: 2 }, { number: 7, spoons: 1 }] };
 
 test("ballots accept each partition of three and normalize the code", () => {
