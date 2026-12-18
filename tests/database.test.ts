@@ -38,7 +38,7 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
   assert.deepEqual(await generateCodes(35), { added: 0, issued: 35 });
   const codes = (await listCodes()).map(row => row.code);
   assert.equal(new Set(codes).size, 35);
-  assert.ok(codes.every(code => /^[A-HJ-KM-NP-Z]+-[2-9]{4}$/.test(code)));
+  assert.ok(codes.every(code => /^(STEW|RAMEN|CURRY|BEAN|BEET|PEA|SNAPPEA|CABBAGE|YAM|SQUASH|CUCUMBER|PEPPER|SPUD|CHARD)[2-9]{1,2}$/.test(code)));
 
   const context = (path: string) => ({ params: Promise.resolve({ endpoint: path.split("/") }) });
   const get = (path: string) => GET(new Request(`http://localhost/api/${path}`), context(path));

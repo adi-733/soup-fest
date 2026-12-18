@@ -6,10 +6,16 @@ async function main() {
   try {
     const { generateCodes } = await import("../lib/server/voting");
     const { issued, added } = await generateCodes(target);
-    console.log(`${added} added, ${issued} issued. Print the unspent slips from /host/codes.`);
+    console.log(
+      `נוספו ${added} קודים. בסך הכול הונפקו ${issued}. אפשר להדפיס פתקים פנויים בנתיב /host/codes.`
+    );
   } finally {
     await db.end();
   }
 }
 
-main().catch(() => fail("Code generation failed. Check the target count (1–200), DATABASE_URL, and schema."));
+main().catch(() =>
+  fail(
+    "Code generation failed. Check the target count (1–200), DATABASE_URL, and schema."
+  )
+);

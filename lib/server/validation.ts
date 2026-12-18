@@ -16,7 +16,9 @@ export const name = z.string().trim().min(1).max(80).regex(/^[^\p{Cc}]+$/u);
 export const number = z.number().int().positive().max(2147483647);
 export const key = z.uuid();
 export const token = z.string().regex(/^[a-f0-9]{64}$/);
-export const code = z.string().trim().min(1).max(40).transform(value => value.toUpperCase());
+export const code = z.string().trim().min(1).max(40).transform(value =>
+  value.normalize("NFC").replace(/\s*[-־‑–—]\s*/gu, "-").toUpperCase(),
+);
 export const count = z.number().int().min(1).max(200);
 export const ballot = z.strictObject({
   code,

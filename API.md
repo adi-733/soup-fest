@@ -24,6 +24,8 @@ Reveal phases are `countdown`, `drumroll`, `revealed`, and `finished`. The count
 | `POST /soups/delete` | `{number, token, confirmed: true}` | `{ok: true}`. Voids any affected ballots. | `404 soup_missing`, `409 confirm_void/reveal_active` |
 | `POST /ballots` | `{code, generation, requestId, allocations: [{number, spoons}]}`. Request ID is a client UUID. Use one allocation per soup, non-negative integer spoons, exactly 3 total, and the generation from /version. | `{ok: true}`. Retry the same payload and request ID on a connection failure. | `400 invalid_code/unknown_soup`, `409 used_code/voting_closed/stale_state/ballot_voided` |
 
+New voting codes use a simple English vegetable or soup name followed immediately by one or two digits, for example `PEA7` or `STEW23`. Previously issued codes remain valid.
+
 Keep the submission key and token client-side before the first upload so a lost response can be retried. Use the owner endpoint to refresh a revision after an ambiguous edit response.
 
 ## Host endpoints
@@ -55,4 +57,4 @@ Supply the version from the host state for every action. A changed version yield
 | `start-reveal` | | Closes both intake toggles, snapshots scoring, and starts the 10-second countdown. `409 reveal_active`. |
 | `next` | `expectedStep` | Advance one step. Duplicate or stale requests cannot advance twice. `409 countdown_running/stale_state`. |
 | `reset-reveal` | | Return to idle. Keep ballots and the current intake toggles. |
-| `reset-event` | `confirmation: "RESET SOUP FEST"` | Wipe event records, restart numbering, and queue photos for deletion. Starts a new event generation with submissions open and voting closed. |
+| `reset-event` | `confirmation: "איפוס פסטיבל המרקים"` | Wipe event records, restart numbering, and queue photos for deletion. Starts a new event generation with submissions open and voting closed. The previous `RESET SOUP FEST` phrase is still accepted by the API. |

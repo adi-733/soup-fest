@@ -37,7 +37,7 @@ Use Node 22+, npm, and a Postgres 14+ development database or Neon branch. Creat
 - Open voting in `/host` when ready. Both guests and the projector poll a small version endpoint every 4 seconds and fetch updated data after a change.
 - Open `/screen` on the projector and start the reveal from `/host`. It closes submissions and voting, snapshots scores, and starts the 10-second countdown. Use Next to drumroll and reveal each placing, then finish.
 - Download a JSON backup in `/host` after the reveal finishes for full aggregate scores. Earlier downloads contain soup records and code usage plus scores already visible under the reveal or tally setting. The download references photos by URL. For a photo archive, save the images before deleting soups or resetting the event. The JSON is an export for reference and has no import flow.
-- Reset reveal returns the screen to waiting and preserves votes. Reopen voting or submissions in the host view when needed. Reset everything requires typing `RESET SOUP FEST` and clears the event and its photos.
+- Reset reveal returns the screen to waiting and preserves votes. Reopen voting or submissions in the host view when needed. Reset everything requires typing `איפוס פסטיבל המרקים` and clears the event and its photos.
 
 Postgres stores soups, hashed edit tokens, voting codes, ballots, rate limits, and the reveal state. Blob stores JPEGs and thumbnails under independent random paths. Deletion queues file removal in Postgres, tries it immediately, and allows retries from the host view or `npm run cleanup`. An upload interrupted by process termination becomes eligible for cleanup after 15 minutes. Vercel's CDN can continue serving a deleted image briefly from its cache. [Vercel Blob SDK deletion behavior](https://vercel.com/docs/vercel-blob/using-blob-sdk#del)
 
@@ -45,7 +45,7 @@ Postgres stores soups, hashed edit tokens, voting codes, ballots, rate limits, a
 
 | Command | What it does |
 | --- | --- |
-| `npm run codes -- 35` | Bring the total issued codes up to 35. Safe to run again with the same target. |
+| `npm run codes -- 35` | Bring the total issued codes up to 35. New codes use simple English vegetable or soup names followed immediately by one or two digits. Safe to run again with the same target. |
 | `npm run seed -- 20` | Add 12 soups with generated photos and 20 real rehearsal ballots. Opens voting when given a positive ballot count. Omit the count to seed soups alone. |
 | `npm run load -- http://localhost:3000 35` | Browse and cast 35 concurrent ballots. Use a rehearsal deployment with open voting, a soup, and 35 unspent codes. This spends the codes. |
 | `npm test` | Run validation, scoring, and photo tests. Supply `TEST_DATABASE_URL` in the shell to also run PostgreSQL, API privacy, reset, and double-spend tests. |

@@ -47,7 +47,7 @@ async function main() {
     const outcome = attempt.status === "fulfilled" ? String(attempt.value) : "request_failed";
     counts[outcome] = (counts[outcome] ?? 0) + 1;
   }
-  console.log(`${guests} guests in ${Math.round(performance.now() - started)} ms`, counts);
+  console.log(`${guests} משתתפים בתוך ${Math.round(performance.now() - started)} אלפיות שנייה`, counts);
   if (counts["200"] !== guests) process.exitCode = 1;
 }
 

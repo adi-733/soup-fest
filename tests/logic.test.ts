@@ -6,12 +6,21 @@ import { processPhoto } from "../lib/server/photos";
 import { podiumFor } from "../lib/server/reveal";
 import { ballot } from "../lib/server/validation";
 
-const valid = { code: "  sTeW-2345  ", allocations: [{ number: 4, spoons: 2 }, { number: 7, spoons: 1 }] };
+const valid = { code: "  sTeW23  ", allocations: [{ number: 4, spoons: 2 }, { number: 7, spoons: 1 }] };
 
 test("ballots accept each partition of three and normalize the code", () => {
   for (const spoons of [[3], [2, 1], [1, 1, 1], [3, 0, 0]]) {
     const parsed = ballot.parse({ ...valid, allocations: spoons.map((value, i) => ({ number: i + 1, spoons: value })) });
-    assert.equal(parsed.code, "STEW-2345");
+    assert.equal(parsed.code, "STEW23");
+  }
+});
+
+test("ballots accept one digit and preserve previously issued codes", () => {
+  assert.equal(ballot.parse({ ...valid, code: "  bEeT7  " }).code, "BEET7");
+  assert.equal(ballot.parse({ ...valid, code: "BREAD2345" }).code, "BREAD2345");
+  assert.equal(ballot.parse({ ...valid, code: "  sTeW-2345  " }).code, "STEW-2345");
+  for (const code of ["גזר-2345", "  גזר־2345 ", "גזר – 2345"]) {
+    assert.equal(ballot.parse({ ...valid, code }).code, "גזר-2345");
   }
 });
 

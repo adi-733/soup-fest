@@ -6,7 +6,7 @@ import { Problem } from "./validation";
 
 export async function processPhoto(input: Buffer) {
   if (!input.length || input.length > 3_500_000) {
-    throw new Problem(400, "invalid_photo", "Choose an image under 3.5 MB.");
+    throw new Problem(400, "invalid_photo", "Choose a photo under 3.5 MB.");
   }
   try {
     const image = sharp(input, { limitInputPixels: 32_000_000, failOn: "warning" });

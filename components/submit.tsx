@@ -1,7 +1,13 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { ApiError, errorMessage, post, upload, useVersion } from "../lib/client";
+import {
+  ApiError,
+  errorMessage,
+  post,
+  upload,
+  useVersion,
+} from "../lib/client";
 import { preparePhoto } from "../lib/client-photo";
 
 type Owner = { number: number; token: string; generation: string };
@@ -13,7 +19,7 @@ const pendingKey = "soup-fest-pending";
 function readLocal<T>(key: string, fallback: T): T {
   try {
     const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) as T : fallback;
+    return value ? (JSON.parse(value) as T) : fallback;
   } catch {
     return fallback;
   }
@@ -22,8 +28,11 @@ function readLocal<T>(key: string, fallback: T): T {
 function makePending(generation: string): Pending {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return {
-    key: crypto.randomUUID(), generation,
-    token: Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join(""),
+    key: crypto.randomUUID(),
+    generation,
+    token: Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+      ""
+    ),
   };
 }
 
@@ -69,11 +78,18 @@ export function SubmitSoup() {
         if (fields.get("soupName") === edit.soupName) fields.delete("soupName");
       } else {
         const saved = readLocal<Pending | null>(pendingKey, null);
-        pending = saved?.generation === version.generation ? saved : makePending(version.generation);
+        pending =
+          saved?.generation === version.generation
+            ? saved
+            : makePending(version.generation);
         localStorage.setItem(pendingKey, JSON.stringify(pending));
-        for (const [key, value] of Object.entries(pending)) fields.set(key, value);
+        for (const [key, value] of Object.entries(pending))
+          fields.set(key, value);
         if (!fields.has("soupName") || !fields.has("cookName")) {
-          throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
+          throw new ApiError(
+            "Enter a soup name and a cook name.",
+            "invalid_input"
+          );
         }
       }
       if (file instanceof File && file.size) {
@@ -82,16 +98,34 @@ export function SubmitSoup() {
         throw new ApiError("Choose a photo.", "invalid_photo");
       }
       setStage("upload");
-      const result = await upload<{ number: number; revision: number }>(edit ? "soups/edit" : "soups", fields, setPercentage);
+      const result = await upload<{ number: number; revision: number }>(
+        edit ? "soups/edit" : "soups",
+        fields,
+        setPercentage
+      );
       if (pending) {
         const current = readLocal<Owner[]>(ownerKey, []);
-        saveOwners([...current.filter(owner => owner.generation === pending.generation && owner.number !== result.number),
-          { number: result.number, token: pending.token, generation: pending.generation }]);
+        saveOwners([
+          ...current.filter(
+            (owner) =>
+              owner.generation === pending.generation &&
+              owner.number !== result.number
+          ),
+          {
+            number: result.number,
+            token: pending.token,
+            generation: pending.generation,
+          },
+        ]);
         localStorage.removeItem(pendingKey);
       }
-      setMessage(edit ? `Soup #${result.number} was updated.` : `Soup #${result.number} is in the gallery!`);
+      setMessage(
+        edit
+          ? `מרק ${result.number} עודכן.`
+          : `מרק ${result.number} נכנס להצבעה!`
+      );
       setEdit(undefined);
-      setFormKey(key => key + 1);
+      setFormKey((key) => key + 1);
       refresh();
     } catch (error) {
       setProblem(errorMessage(error));
@@ -105,11 +139,15 @@ export function SubmitSoup() {
     setProblem("");
     setMessage("");
     try {
-      const status = await post<{ revision: number; soupName: string }>("soups/owner", {
-        number: owner.number, token: owner.token,
-      });
+      const status = await post<{ revision: number; soupName: string }>(
+        "soups/owner",
+        {
+          number: owner.number,
+          token: owner.token,
+        }
+      );
       setEdit({ ...owner, ...status });
-      setFormKey(key => key + 1);
+      setFormKey((key) => key + 1);
     } catch (error) {
       setProblem(errorMessage(error));
     }
@@ -120,10 +158,18 @@ export function SubmitSoup() {
     pendingRequest.current = true;
     setProblem("");
     try {
-      await post("soups/delete", { number: owner.number, token: owner.token, confirmed: true });
-      saveOwners(readLocal<Owner[]>(ownerKey, []).filter(entry => entry.token !== owner.token));
+      await post("soups/delete", {
+        number: owner.number,
+        token: owner.token,
+        confirmed: true,
+      });
+      saveOwners(
+        readLocal<Owner[]>(ownerKey, []).filter(
+          (entry) => entry.token !== owner.token
+        )
+      );
       if (edit?.token === owner.token) setEdit(undefined);
-      setMessage(`Soup #${owner.number} was deleted.`);
+      setMessage(`מרק ${owner.number} נמחק.`);
       refresh();
     } catch (error) {
       setProblem(errorMessage(error));
@@ -133,38 +179,123 @@ export function SubmitSoup() {
   }
 
   const busy = stage !== "idle";
-  return <>
-    <h1>Submit a soup</h1>
-    {!version && <p>Checking whether submissions are open…</p>}
-    {version && !version.submissionsOpen && <p>Submissions are closed.</p>}
-    {version?.submissionsOpen && <form key={formKey} className="panel" onSubmit={event => void save(event)}>
-      {edit && <h2>Edit soup #{edit.number}</h2>}
-      <fieldset disabled={busy}>
-        <label>Cook name <input name="cookName" autoComplete="name" maxLength={80} required={!edit}
-          placeholder={edit ? "Leave blank to keep the current name" : undefined} /></label>
-        <label>Soup name <input name="soupName" maxLength={80} defaultValue={edit?.soupName} required /></label>
-        <p>Don’t put your name in the soup name, it’s a blind vote.</p>
-        <label>{edit ? "Replacement photo (optional)" : "Photo"} <input type="file" name="photo" accept="image/*" required={!edit} /></label>
-        <button>{edit ? "Save changes" : "Submit soup"}</button>
-        {edit && <button type="button" onClick={() => { setEdit(undefined); setFormKey(key => key + 1); }}>Cancel edit</button>}
-      </fieldset>
-    </form>}
-    {stage === "prepare" && <p role="status">Preparing your photo…</p>}
-    {stage === "upload" && <p role="status">
-      <progress max={100} value={percentage} aria-label="Upload progress" />{" "}
-      {percentage === 100 ? "Saving your soup…" : `Uploading · ${percentage}%`}
-    </p>}
-    {(problem || liveProblem) && <p role="alert">{problem || liveProblem}</p>}
-    {message && <p role="status">{message}</p>}
-    {owners.some(owner => owner.generation === version?.generation) && <section>
-      <h2>Your submissions</h2>
-      <ul>{owners.filter(owner => owner.generation === version?.generation).map(owner => <li key={owner.token}>
-        Soup #{owner.number}{" "}
-        <button disabled={busy || !version?.submissionsOpen} onClick={() => void editOwner(owner)}>Edit</button>{" "}
-        <button disabled={busy} onClick={() => {
-          if (window.confirm(`Delete soup #${owner.number}? Any ballots that included it will be voided.`)) void deleteOwner(owner);
-        }}>Delete</button>
-      </li>)}</ul>
-    </section>}
-  </>;
+  return (
+    <>
+      <h1>העלאת מרק</h1>
+      {!version && <p>בודקים אם העלאת המרקים פתוחה…</p>}
+      {version && !version.submissionsOpen && <p>Submissions are closed.</p>}
+      {version?.submissionsOpen && (
+        <form
+          key={formKey}
+          className="panel"
+          onSubmit={(event) => void save(event)}
+        >
+          {edit && <h2>עריכת מרק {edit.number}</h2>}
+          <fieldset disabled={busy}>
+            <label>
+              שם מלא{" "}
+              <input
+                dir="auto"
+                name="cookName"
+                autoComplete="name"
+                maxLength={80}
+                required={!edit}
+                placeholder={
+                  edit ? "אפשר להשאיר ריק כדי לשמור את השם הקיים" : undefined
+                }
+              />
+            </label>
+            <label>
+              שם המרק{" "}
+              <input
+                dir="auto"
+                name="soupName"
+                maxLength={80}
+                defaultValue={edit?.soupName}
+                required
+              />
+            </label>
+
+            <PhotoPicker editing={Boolean(edit)} />
+            <button>{edit ? "שמירת שינויים" : "העלאת המרק"}</button>
+            {edit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEdit(undefined);
+                  setFormKey((key) => key + 1);
+                }}
+              >
+                ביטול עריכה
+              </button>
+            )}
+          </fieldset>
+        </form>
+      )}
+      {stage === "prepare" && <p role="status">מכינים את התמונה…</p>}
+      {stage === "upload" && (
+        <p role="status">
+          <progress max={100} value={percentage} aria-label="התקדמות ההעלאה" />{" "}
+          {percentage === 100
+            ? "המרק נשמר"
+            : `מעלים את התמונה · ${percentage}%`}
+        </p>
+      )}
+      {(problem || liveProblem) && <p role="alert" dir="auto">{problem || liveProblem}</p>}
+      {message && <p role="status">{message}</p>}
+      {owners.some((owner) => owner.generation === version?.generation) && (
+        <section>
+          <h2>המרקים שלך</h2>
+          <ul>
+            {owners
+              .filter((owner) => owner.generation === version?.generation)
+              .map((owner) => (
+                <li key={owner.token}>
+                  מרק {owner.number}{" "}
+                  <button
+                    disabled={busy || !version?.submissionsOpen}
+                    onClick={() => void editOwner(owner)}
+                  >
+                    עריכה
+                  </button>{" "}
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `למחוק את מרק ${owner.number}? כל הצבעה שכללה אותו תבוטל.`
+                        )
+                      )
+                        void deleteOwner(owner);
+                    }}
+                  >
+                    מחיקה
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function PhotoPicker({ editing }: { editing: boolean }) {
+  const [filename, setFilename] = useState("");
+  return (
+    <label>
+      {editing ? "תמונה חלופית (לא חובה)" : "תמונה"}
+      <span className="photo-picker">
+        <span aria-hidden="true">בחירת תמונה</span>
+        <input
+          type="file"
+          name="photo"
+          accept="image/*"
+          required={!editing}
+          onChange={(event) => setFilename(event.target.files?.[0]?.name ?? "")}
+        />
+      </span>
+      <bdi aria-live="polite">{filename || "לא נבחרה תמונה"}</bdi>
+    </label>
+  );
 }

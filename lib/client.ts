@@ -4,14 +4,22 @@ import { useCallback, useEffect, useState } from "react";
 import type { Version } from "./types";
 
 export class ApiError extends Error {
-  constructor(message: string, public kind: string) { super(message); }
+  constructor(
+    message: string,
+    public kind: string
+  ) {
+    super(message);
+  }
 }
 
 async function read<T>(response: Response): Promise<T> {
   if (response.status === 204) return null as T;
   const data = await response.json().catch(() => null);
   if (!response.ok || data === null) {
-    throw new ApiError(data?.error ?? "Couldn't reach Soup Fest. Try again.", data?.kind ?? "network");
+    throw new ApiError(
+      data?.error ?? "Couldn't reach Soup Fest. Try again.",
+      data?.kind ?? "network"
+    );
   }
   return data as T;
 }
@@ -21,23 +29,27 @@ export async function get<T>(path: string, signal?: AbortSignal) {
 }
 
 export async function post<T>(path: string, payload: unknown) {
-  return read<T>(await fetch(`/api/${path}`, {
-    method: "POST",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  }));
+  return read<T>(
+    await fetch(`/api/${path}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : "Couldn't reach Soup Fest. Try again.";
+  return error instanceof ApiError
+    ? error.message
+    : "Couldn't reach Soup Fest. Try again.";
 }
 
 export function useVersion() {
   const [clock, setClock] = useState<{ data: Version; offset: number }>();
   const [problem, setProblem] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const refresh = useCallback(() => setRefreshKey(key => key + 1), []);
+  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +59,10 @@ export function useVersion() {
         const start = performance.now();
         const data = await get<Version>("version", controller.signal);
         if (!controller.signal.aborted) {
-          setClock({ data, offset: data.serverTime - (start + performance.now()) / 2 });
+          setClock({
+            data,
+            offset: data.serverTime - (start + performance.now()) / 2,
+          });
           setProblem("");
         }
       } catch (error) {
@@ -70,7 +85,7 @@ export function useResource<T>(path: string, version: string | undefined) {
   const [state, setState] = useState<{ data: T; version: string }>();
   const [problem, setProblem] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const refresh = useCallback(() => setRefreshKey(key => key + 1), []);
+  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
   useEffect(() => {
     if (version === undefined) return;
     const controller = new AbortController();
@@ -95,23 +110,41 @@ export function useResource<T>(path: string, version: string | undefined) {
       clearTimeout(timer);
     };
   }, [path, version, refreshKey]);
-  return { data: version === undefined ? undefined : state?.data, current: state?.version === version, problem, refresh };
+  return {
+    data: version === undefined ? undefined : state?.data,
+    current: state?.version === version,
+    problem,
+    refresh,
+  };
 }
 
-export function upload<T>(path: string, fields: FormData, progress: (percent: number) => void): Promise<T> {
+export function upload<T>(
+  path: string,
+  fields: FormData,
+  progress: (percent: number) => void
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `/api/${path}`);
     request.responseType = "json";
     request.timeout = 90_000;
-    request.upload.onprogress = event => {
-      if (event.lengthComputable) progress(Math.round(event.loaded / event.total * 100));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable)
+        progress(Math.round((event.loaded / event.total) * 100));
     };
     request.onload = () => {
-      if (request.status >= 200 && request.status < 300 && request.response) resolve(request.response);
-      else reject(new ApiError(request.response?.error ?? "Upload failed. Try again.", request.response?.kind ?? "upload_failed"));
+      if (request.status >= 200 && request.status < 300 && request.response)
+        resolve(request.response);
+      else
+        reject(
+          new ApiError(
+            request.response?.error ?? "Upload failed. Try again.",
+            request.response?.kind ?? "upload_failed"
+          )
+        );
     };
-    request.onerror = request.ontimeout = () => reject(new ApiError("Upload interrupted. Try again.", "upload_failed"));
+    request.onerror = request.ontimeout = () =>
+      reject(new ApiError("Upload interrupted. Try again.", "upload_failed"));
     request.send(fields);
   });
 }
