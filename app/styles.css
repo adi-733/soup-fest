@@ -108,6 +108,37 @@ legend { padding-inline: .375rem; font-weight: 650; }
   object-fit: cover;
 }
 
+.voting-code { max-width: 20rem; }
+
+.spoon-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.spoon-picker .spoon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  margin: 0;
+  padding: .375rem;
+  color: var(--olive);
+  background: var(--cream);
+}
+
+.spoon-picker .spoon-button[data-filled="true"],
+.spoon-picker .spoon-button:hover:not(:disabled) {
+  color: var(--cream);
+  background: var(--olive);
+}
+
+.spoon-picker .spoon-button:disabled {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--kraft);
+}
+
+.spoon-drawing {
+  display: block;
+  font-size: 1.5rem;
+}
+
 [role=alert] {
   padding: .5rem .75rem;
   border-inline-start: .25rem solid var(--orange);

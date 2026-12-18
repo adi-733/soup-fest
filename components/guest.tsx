@@ -107,7 +107,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
         </p>
       )}
       {version && !version.votingOpen && <p>ההצבעה עוד לא התחילה</p>}
-      {voting && <p>יש לחלק בדיוק 3 כפות. אפשר לתת את כולן למרק אחד.</p>}
+      {voting && <p>ברשותך שלוש כפות לחלק למרקים שאהבת</p>}
       {thankYou && thankYou === version?.generation && (
         <div role="status">
           <h2>תודה על ההצבעה!</h2>
@@ -123,7 +123,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (total !== 3 || !version || !voting) return;
+          if (total !== 3 || !code.trim() || !version || !voting) return;
           setProblem("");
           setReview({
             id: crypto.randomUUID(),
@@ -146,22 +146,17 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                 מרק {soup.number} · <bdi>{soup.soupName}</bdi>
               </h3>
               {voting && !review && (
-                <label>
-                  כפות למרק {soup.number}
-                  <select
-                    value={votes[soup.number] ?? 0}
-                    onChange={(event) =>
-                      setVotes({
-                        ...votes,
-                        [soup.number]: Number(event.target.value),
-                      })
-                    }
-                  >
-                    {[0, 1, 2, 3].map((value) => (
-                      <option key={value}>{value}</option>
-                    ))}
-                  </select>
-                </label>
+                <SpoonPicker
+                  soupNumber={soup.number}
+                  selected={votes[soup.number] ?? 0}
+                  remaining={3 - total}
+                  onChange={(value) =>
+                    setVotes((previous) => ({
+                      ...previous,
+                      [soup.number]: value,
+                    }))
+                  }
+                />
               )}
             </article>
           ))}
@@ -169,8 +164,8 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
         {voting && !review && !!soups.data?.length && (
           <fieldset>
             <legend>חולקו {total} מתוך 3 כפות</legend>
-            <label>
-              קוד הצבעה{" "}
+            <label className="voting-code">
+              קוד הצבעה
               <input
                 dir="auto"
                 spellCheck={false}
@@ -217,5 +212,52 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
         </p>
       )}
     </section>
+  );
+}
+
+function SpoonPicker({
+  soupNumber,
+  selected,
+  remaining,
+  onChange,
+}: {
+  soupNumber: number;
+  selected: number;
+  remaining: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div
+      className="spoon-picker"
+      role="group"
+      aria-label={`כפות למרק ${soupNumber}`}
+    >
+      {[1, 2, 3].map((value) => (
+        <button
+          key={value}
+          type="button"
+          className="spoon-button"
+          data-filled={value <= selected}
+          aria-label={spoonCount(value)}
+          aria-pressed={value === selected}
+          disabled={value > selected + remaining}
+          onClick={() => onChange(value === selected ? 0 : value)}
+        >
+          <svg
+            className="spoon-drawing"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 64 64"
+          >
+            <path
+              fill="currentColor"
+              d="M56.745 49.696c-9.055-6.69-10.482-6.958-14.822-11.298c-3.314-3.314-5.576-5.575-10.414-10.416c-3.139-3.137-.436-11.009-8.596-19.173C17.114 3.012 7.606-.18 3.712 3.71C-.183 7.605 3.013 17.117 8.81 22.915c8.163 8.159 16.035 5.455 19.174 8.595c4.84 4.838 7.101 7.1 10.414 10.415c4.34 4.34 4.608 5.768 11.297 14.821c3.306 4.482 6.474 7.332 10.429 3.377c3.952-3.952 1.102-7.12-3.379-10.427M25.341 24.391c-1.201 1.203-2.884 1.754-4.791 1.738c-.182-.045-.359-.084-.544-.129c2.753-5.176 1.013-13.155-4.378-20.103a22 22 0 0 1 6.267 4.363c3.313 3.313 4.829 6.461 5.185 9.31c.237 1.911-.532 3.614-1.739 4.821"
+            />
+          </svg>
+        </button>
+      ))}
+    </div>
   );
 }
