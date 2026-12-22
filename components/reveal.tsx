@@ -24,7 +24,7 @@ export function RevealView({ reveal }: { reveal: Reveal | null | undefined }) {
       <div className="grid">
         {tier.soups.map(soup => <article key={soup.number}>
           <img className="soup-photo" src={soup.photoUrl} alt={soup.soupName} />
-          <h3>מרק {soup.number} · <bdi>{soup.soupName}</bdi></h3>
+          <h3><bdi>{soup.soupName}</bdi></h3>
           <p>הכנה: <bdi>{soup.cookName}</bdi> · {spoonCount(soup.spoons)}</p>
         </article>)}
       </div>

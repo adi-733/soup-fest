@@ -36,16 +36,14 @@ export function SubmitSoup() {
   const { version, problem: liveProblem, refresh } = useVersion();
   const [stage, setStage] = useState<"idle" | "prepare" | "upload">("idle");
   const [percentage, setPercentage] = useState(0);
-  const [message, setMessage] = useState("");
+  const [submitted, setSubmitted] = useState<{ cookName: string; soupName: string }>();
   const [problem, setProblem] = useState("");
-  const [formKey, setFormKey] = useState(0);
   const pendingRequest = useRef(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingRequest.current || !version?.submissionsOpen) return;
     pendingRequest.current = true;
-    setMessage("");
     setProblem("");
     setPercentage(0);
     setStage("prepare");
@@ -55,10 +53,8 @@ export function SubmitSoup() {
         (entry): entry is File => entry instanceof File && entry.size > 0
       );
       const fields = new FormData();
-      for (const field of ["soupName", "cookName"]) {
-        const value = String(input.get(field) ?? "").trim();
-        if (value) fields.set(field, value);
-      }
+      const soupName = String(input.get("soupName") ?? "").trim();
+      const cookName = String(input.get("cookName") ?? "").trim();
       const saved = readLocal<Pending | null>(pendingKey, null);
       const pending =
         saved?.generation === version.generation
@@ -68,18 +64,19 @@ export function SubmitSoup() {
       for (const [key, value] of Object.entries(pending)) {
         fields.set(key, value);
       }
-      if (!fields.has("soupName") || !fields.has("cookName")) {
+      if (!soupName || !cookName) {
         throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
       }
       if (!file) {
         throw new ApiError("Choose a photo.", "invalid_photo");
       }
+      fields.set("soupName", soupName);
+      fields.set("cookName", cookName);
       fields.set("photo", await preparePhoto(file), "photo.jpg");
       setStage("upload");
-      const result = await upload<{ number: number }>("soups", fields, setPercentage);
+      await upload("soups", fields, setPercentage);
       localStorage.removeItem(pendingKey);
-      setMessage(`מרק ${result.number} נכנס להצבעה!`);
-      setFormKey((key) => key + 1);
+      setSubmitted({ cookName, soupName });
       refresh();
     } catch (error) {
       setProblem(errorMessage(error));
@@ -87,6 +84,17 @@ export function SubmitSoup() {
       setStage("idle");
       pendingRequest.current = false;
     }
+  }
+
+  if (submitted) {
+    return (
+      <>
+        <p role="status">
+          תודה, <bdi>{submitted.cookName}</bdi>, מרק <bdi>{submitted.soupName}</bdi> נכנס להצבעה!
+        </p>
+        <a href="/submit">העלאת מרק נוסף</a>
+      </>
+    );
   }
 
   const busy = stage !== "idle";
@@ -97,7 +105,6 @@ export function SubmitSoup() {
       {version && !version.submissionsOpen && <p>Submissions are closed.</p>}
       {version?.submissionsOpen && (
         <form
-          key={formKey}
           className="panel"
           onSubmit={(event) => void save(event)}
         >
@@ -141,7 +148,6 @@ export function SubmitSoup() {
           {problem || liveProblem}
         </p>
       )}
-      {message && <p role="status">{message}</p>}
       {version?.submissionsOpen && (
         <div className="upload-ingredients" aria-hidden="true" />
       )}

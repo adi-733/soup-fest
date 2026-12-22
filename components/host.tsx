@@ -68,12 +68,12 @@ export function Host({ initialSession }: { initialSession: boolean }) {
     });
   }
 
-  async function remove(number: number) {
-    if (!window.confirm(`למחוק את מרק ${number}?`)) return;
+  async function remove({ number, soupName }: HostState["soups"][number]) {
+    if (!window.confirm(`למחוק את ״${soupName}״?`)) return;
     const expectedVersion = state?.version;
     try {
       await action({ action: "delete", number }, expectedVersion);
-      setMessage(`מרק ${number} נמחק.`);
+      setMessage(`״${soupName}״ נמחק.`);
     } catch (error) {
       if (!(error instanceof ApiError) || error.kind !== "confirm_void")
         throw error;
@@ -83,7 +83,7 @@ export function Host({ initialSession }: { initialSession: boolean }) {
         expectedVersion
       );
       setMessage(
-        `מרק ${number} נמחק. מספר ההצבעות שבוטלו והקודים ששוחררו: ${result.voided}.`
+        `״${soupName}״ נמחק. מספר ההצבעות שבוטלו והקודים ששוחררו: ${result.voided}.`
       );
     }
   }
@@ -262,7 +262,7 @@ export function Host({ initialSession }: { initialSession: boolean }) {
                       </a>
                       <div>
                         <strong>
-                          מרק {soup.number} · <bdi>{soup.soupName}</bdi>
+                          <bdi>{soup.soupName}</bdi>
                         </strong>
                         <p>
                           <bdi>{soup.cookName}</bdi>
@@ -278,7 +278,7 @@ export function Host({ initialSession }: { initialSession: boolean }) {
                                 number: soup.number,
                                 soupName: form.get("soupName"),
                               });
-                              setMessage(`שם מרק ${soup.number} עודכן.`);
+                              setMessage("שם המרק עודכן.");
                             })
                           }
                         >
@@ -300,7 +300,7 @@ export function Host({ initialSession }: { initialSession: boolean }) {
                               type="button"
                               disabled={busy || !idle || !current}
                               onClick={() =>
-                                void run(() => remove(soup.number))
+                                void run(() => remove(soup))
                               }
                             >
                               מחיקה

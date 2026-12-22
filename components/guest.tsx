@@ -21,6 +21,11 @@ export function Guest({ screen = false }: { screen?: boolean }) {
       <h1 className={screen ? undefined : "festival-title"}>
         {screen ? "חשיפת תוצאות פסטיבל המרקים תשפ״ז" : "פסטיבל המרקים תשפ״ז"}
       </h1>
+      {!screen && reveal?.phase === "public" && (
+        <p className="festival-closing">
+          פסטיבל המרקים הסתיים! תודה שבאתם, ניפגש בחורף הבא! בתקווה...
+        </p>
+      )}
       {(live.problem || results.problem) && (
         <p role="alert" dir="auto">
           {live.problem || results.problem}
@@ -29,13 +34,17 @@ export function Guest({ screen = false }: { screen?: boolean }) {
       {screen || reveal ? (
         <RevealView reveal={reveal} />
       ) : null}
-      {!screen && <Gallery key={live.version?.generation} live={live} />}
+      {!screen && <Gallery key={live.version?.generation} live={live} reveal={reveal} />}
     </>
   );
 }
 
-function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
+function Gallery({ live, reveal }: {
+  live: ReturnType<typeof useVersion>;
+  reveal: Reveal | null | undefined;
+}) {
   const { version } = live;
+  const published = reveal?.phase === "public";
   const soups = useResource<Soup[]>("soups", version?.version);
   const [votes, setVotes] = useState<Record<number, number>>({});
   const [code, setCode] = useState("");
@@ -130,16 +139,18 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
   }
 
   return (
-    <section className="gallery" aria-label="גלריה והצבעה">
-      {version?.submissionsOpen}
+    <section className="gallery" aria-label={published ? "המרקים שהיו לנו" : "גלריה והצבעה"}>
+      {published && <h2>המרקים שהיו לנו</h2>}
       {soups.problem && (
         <p role="alert" dir="auto">
           {soups.problem}
         </p>
       )}
-      {version && !version.votingOpen && <p>ההצבעה עוד לא התחילה</p>}
+      {reveal === null && version?.submissionsOpen && !version.votingOpen && (
+        <p>ההצבעה עוד לא התחילה</p>
+      )}
       {voting && <p>ברשותך שלוש כפות לחלק למרקים שאהבת!</p>}
-      {thankYou && thankYou === version?.generation && (
+      {!published && thankYou && thankYou === version?.generation && (
         <div role="status" ref={receipt} className="vote-receipt">
           <div className="vote-burst" aria-hidden="true">
             <span>✦</span>
@@ -174,11 +185,11 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
                 loading="lazy"
               />
               <h3>
-                מרק {soup.number} · <bdi>{soup.soupName}</bdi>
+                <bdi>{soup.soupName}</bdi>
               </h3>
               {voting && !review && (
                 <SpoonPicker
-                  soupNumber={soup.number}
+                  soupName={soup.soupName}
                   selected={votes[soup.number] ?? 0}
                   remaining={3 - total}
                   disabled={busy}
@@ -234,14 +245,13 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
           </fieldset>
         )}
       </form>
-      {review && (
+      {!published && review && (
         <section className="panel" aria-label="אישור הצבעה">
           <h2>חלוקת הכפות שבחרת</h2>
           <ul>
             {review.selections.map(({ soup, spoons }) => (
               <li key={soup.number}>
-                {spoonCount(spoons)} למרק {soup.number} ·{" "}
-                <bdi>{soup.soupName}</bdi>
+                {spoonCount(spoons)} עבור <bdi>{soup.soupName}</bdi>
               </li>
             ))}
           </ul>
@@ -259,7 +269,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
           </button>
         </section>
       )}
-      {problem && (!codeProblem || !showCodeForm) && (
+      {!published && problem && (!codeProblem || !showCodeForm) && (
         <p role="alert" dir="auto">
           {problem.message}
         </p>
@@ -269,13 +279,13 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
 }
 
 function SpoonPicker({
-  soupNumber,
+  soupName,
   selected,
   remaining,
   disabled,
   onChange,
 }: {
-  soupNumber: number;
+  soupName: string;
   selected: number;
   remaining: number;
   disabled: boolean;
@@ -285,7 +295,7 @@ function SpoonPicker({
     <div
       className="spoon-picker"
       role="group"
-      aria-label={`כפות למרק ${soupNumber}`}
+      aria-label={`בחירת כפות עבור ${soupName}`}
     >
       {[1, 2, 3].map((value) => (
         <button

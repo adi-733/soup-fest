@@ -42,14 +42,14 @@ async function main() {
     });
     const numbers: number[] = [];
     for (const [index, soupName] of soupNames.entries()) {
-      const label = `<svg width="800" height="600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="${colors[index % colors.length]}"/><circle cx="400" cy="300" r="190" fill="#f7e8ca"/><circle cx="400" cy="300" r="145" fill="#573b33"/><text x="400" y="320" fill="white" font-size="60" text-anchor="middle" font-family="sans-serif">${index + 1}</text></svg>`;
+      const label = `<svg width="800" height="600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="${colors[index % colors.length]}"/><circle cx="400" cy="300" r="190" fill="#f7e8ca"/><circle cx="400" cy="300" r="145" fill="#573b33"/></svg>`;
       const photo = await uploadPhoto(
         await sharp(Buffer.from(label)).jpeg().toBuffer()
       );
       const row = await createSoup(
         {
           soupName,
-          cookName: `טבח לדוגמה ${index + 1}`,
+          cookName: "טבח לדוגמה",
           generation,
           key: randomUUID(),
           token: randomBytes(32).toString("hex"),
