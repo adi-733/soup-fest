@@ -14,7 +14,10 @@ import { RevealView } from "./reveal";
 
 export function Guest({ screen = false }: { screen?: boolean }) {
   const live = useVersion();
-  const results = useResource<Reveal | null>(screen ? "screen/results" : "results", live.version?.version);
+  const results = useResource<Reveal | null>(
+    screen ? "screen/results" : "results",
+    live.version?.version
+  );
   const reveal = results.current ? results.data : undefined;
   return (
     <>
@@ -23,7 +26,7 @@ export function Guest({ screen = false }: { screen?: boolean }) {
       </h1>
       {!screen && reveal?.phase === "public" && (
         <p className="festival-closing">
-          פסטיבל המרקים הסתיים! תודה שבאתם, ניפגש בחורף הבא! בתקווה...
+          פסטיבל המרקים הסתיים. תודה שבאתם, ניפגש בחורף הבא!
         </p>
       )}
       {(live.problem || results.problem) && (
@@ -31,15 +34,18 @@ export function Guest({ screen = false }: { screen?: boolean }) {
           {live.problem || results.problem}
         </p>
       )}
-      {screen || reveal ? (
-        <RevealView reveal={reveal} />
-      ) : null}
-      {!screen && <Gallery key={live.version?.generation} live={live} reveal={reveal} />}
+      {screen || reveal ? <RevealView reveal={reveal} /> : null}
+      {!screen && (
+        <Gallery key={live.version?.generation} live={live} reveal={reveal} />
+      )}
     </>
   );
 }
 
-function Gallery({ live, reveal }: {
+function Gallery({
+  live,
+  reveal,
+}: {
   live: ReturnType<typeof useVersion>;
   reveal: Reveal | null | undefined;
 }) {
@@ -70,14 +76,16 @@ function Gallery({ live, reveal }: {
   const total = selections.reduce((sum, entry) => sum + entry.spoons, 0);
   const voting = version?.votingOpen && thankYou !== version.generation;
   const showCodeForm = Boolean(voting && !review && soups.data?.length);
-  const codeProblem = problem?.kind === "used_code" || problem?.kind === "invalid_code";
+  const codeProblem =
+    problem?.kind === "used_code" || problem?.kind === "invalid_code";
 
   useEffect(() => {
     if (codeProblem && showCodeForm) codeAlert.current?.focus();
   }, [codeProblem, showCodeForm]);
 
   async function prepareReview() {
-    if (pending.current || total !== 3 || !code.trim() || !version || !voting) return;
+    if (pending.current || total !== 3 || !code.trim() || !version || !voting)
+      return;
     const { generation } = version;
     pending.current = true;
     setBusy(true);
@@ -86,8 +94,13 @@ function Gallery({ live, reveal }: {
       await post("ballots/check", { code, generation });
       setReview({ id: crypto.randomUUID(), generation, selections, code });
     } catch (error) {
-      setProblem(error instanceof ApiError ? error : { message: errorMessage(error) });
-      if (error instanceof ApiError && ["stale_state", "voting_closed"].includes(error.kind)) {
+      setProblem(
+        error instanceof ApiError ? error : { message: errorMessage(error) }
+      );
+      if (
+        error instanceof ApiError &&
+        ["stale_state", "voting_closed"].includes(error.kind)
+      ) {
         live.refresh();
       }
     } finally {
@@ -117,7 +130,9 @@ function Gallery({ live, reveal }: {
       setCode("");
       live.refresh();
     } catch (error) {
-      setProblem(error instanceof ApiError ? error : { message: errorMessage(error) });
+      setProblem(
+        error instanceof ApiError ? error : { message: errorMessage(error) }
+      );
       if (
         error instanceof ApiError &&
         [
@@ -139,7 +154,10 @@ function Gallery({ live, reveal }: {
   }
 
   return (
-    <section className="gallery" aria-label={published ? "המרקים שהיו לנו" : "גלריה והצבעה"}>
+    <section
+      className="gallery"
+      aria-label={published ? "המרקים שהיו לנו" : "גלריה והצבעה"}
+    >
       {published && <h2>המרקים שהיו לנו</h2>}
       {soups.problem && (
         <p role="alert" dir="auto">

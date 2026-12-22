@@ -1,12 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import {
-  ApiError,
-  errorMessage,
-  upload,
-  useVersion,
-} from "../lib/client";
+import { ApiError, errorMessage, upload, useVersion } from "../lib/client";
 import { preparePhoto } from "../lib/client-photo";
 
 type Pending = { key: string; token: string; generation: string };
@@ -36,7 +31,10 @@ export function SubmitSoup() {
   const { version, problem: liveProblem, refresh } = useVersion();
   const [stage, setStage] = useState<"idle" | "prepare" | "upload">("idle");
   const [percentage, setPercentage] = useState(0);
-  const [submitted, setSubmitted] = useState<{ cookName: string; soupName: string }>();
+  const [submitted, setSubmitted] = useState<{
+    cookName: string;
+    soupName: string;
+  }>();
   const [problem, setProblem] = useState("");
   const pendingRequest = useRef(false);
 
@@ -65,7 +63,10 @@ export function SubmitSoup() {
         fields.set(key, value);
       }
       if (!soupName || !cookName) {
-        throw new ApiError("Enter a soup name and a cook name.", "invalid_input");
+        throw new ApiError(
+          "Enter a soup name and a cook name.",
+          "invalid_input"
+        );
       }
       if (!file) {
         throw new ApiError("Choose a photo.", "invalid_photo");
@@ -90,7 +91,8 @@ export function SubmitSoup() {
     return (
       <>
         <p role="status">
-          תודה, <bdi>{submitted.cookName}</bdi>, מרק <bdi>{submitted.soupName}</bdi> נכנס להצבעה!
+          תודה, <bdi>{submitted.cookName}</bdi>, מרק{" "}
+          <bdi>{submitted.soupName}</bdi> נכנס להצבעה!
         </p>
         <a href="/submit">העלאת מרק נוסף</a>
       </>
@@ -102,12 +104,9 @@ export function SubmitSoup() {
     <>
       <h1>העלאת מרק</h1>
       {!version && <p>בודקים אם העלאת המרקים פתוחה…</p>}
-      {version && !version.submissionsOpen && <p>Submissions are closed.</p>}
+      {version && !version.submissionsOpen && <p>ההעלאה סגורה כעת</p>}
       {version?.submissionsOpen && (
-        <form
-          className="panel"
-          onSubmit={(event) => void save(event)}
-        >
+        <form className="panel" onSubmit={(event) => void save(event)}>
           <fieldset disabled={busy}>
             <label>
               שם{" "}
@@ -121,12 +120,7 @@ export function SubmitSoup() {
             </label>
             <label>
               שם המרק{" "}
-              <input
-                dir="auto"
-                name="soupName"
-                maxLength={80}
-                required
-              />
+              <input dir="auto" name="soupName" maxLength={80} required />
             </label>
 
             <PhotoPicker />
@@ -166,10 +160,13 @@ function PhotoPicker() {
   function choosePhoto(source: "gallery" | "camera", input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file?.size) {
-      setSelection((previous) => previous?.source === source ? undefined : previous);
+      setSelection((previous) =>
+        previous?.source === source ? undefined : previous
+      );
       return;
     }
-    const other = source === "camera" ? galleryInput.current : cameraInput.current;
+    const other =
+      source === "camera" ? galleryInput.current : cameraInput.current;
     if (other) other.value = "";
     setSelection({ source, filename: file.name });
   }
