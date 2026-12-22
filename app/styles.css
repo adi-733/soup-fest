@@ -1,10 +1,10 @@
 :root {
   --kraft: #d8bf98;
-  --cream: #f4ead5;
+  --cream: #fff9eb;
   --olive: #59633b;
   --orange: #c8561f;
   --ink: #2e2418;
-  --surface: color-mix(in srgb, var(--cream) 78%, var(--kraft));
+  --surface: #fffdf6;
   --line: color-mix(in srgb, var(--kraft) 62%, var(--ink));
   font: 16px/1.5 system-ui, sans-serif;
   color: var(--ink);
@@ -16,6 +16,102 @@
 body { margin: 0; }
 main, nav { max-width: 65rem; margin: auto; padding: 1rem; }
 
+@media screen {
+  :root:not(:has(.projector)) {
+    --stripe: rgb(190 89 36 / 5%);
+    background-image:
+      linear-gradient(90deg, var(--stripe) 50%, transparent 50%),
+      linear-gradient(var(--stripe) 50%, transparent 50%);
+    background-size: 2.5rem 2.5rem;
+  }
+
+  .festival-title {
+    margin: clamp(.5rem, 3vw, 2rem) 0 0;
+    --bowl-height: min(25vw, 8rem);
+    padding-top: var(--bowl-height);
+    background: url("/soup-bowl.svg") center top / auto var(--bowl-height) no-repeat;
+    text-align: center;
+    text-wrap: balance;
+    font-size: clamp(1.5rem, 6.6vw, 3.5rem);
+    font-weight: 850;
+    line-height: 1.2;
+    letter-spacing: -.035em;
+  }
+
+  .gallery > p:not([role]) {
+    margin: .5rem 0 1.5rem;
+    text-align: center;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--olive);
+  }
+
+  .panel, .grid article, .gallery fieldset {
+    border-color: #dfcba9;
+    border-radius: 1rem;
+    box-shadow: 0 .25rem .75rem rgb(78 43 15 / 7%);
+  }
+}
+
+@media screen and (min-width: 79rem) {
+  body:not(:has(.projector))::before,
+  body:not(:has(.projector))::after {
+    content: "";
+    position: absolute;
+    top: 8rem;
+    left: calc(50% - 39rem);
+    width: 6rem;
+    height: min(23rem, 65vh);
+    background: url("/ingredients.svg") center / contain no-repeat;
+    opacity: .65;
+    pointer-events: none;
+  }
+
+  body:not(:has(.projector))::after {
+    left: auto;
+    right: calc(50% - 39rem);
+    transform: rotate(180deg);
+  }
+}
+
+.vote-receipt { text-align: center; margin-block: 3rem 2rem; }
+.vote-receipt h2 { margin: .5rem 0 1rem; }
+.vote-burst {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  color: #c7861a;
+  font-size: 1.5rem;
+}
+.vote-burst .spoon-drawing { color: var(--orange); font-size: 2rem; }
+.vote-burst :nth-child(2) { rotate: 75deg; }
+.vote-burst :nth-child(3) { rotate: 45deg; translate: 0 -.65rem; color: var(--olive); }
+.vote-burst :nth-child(4) { rotate: 15deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .vote-burst > * { animation: celebrate 1.15s ease-out both; }
+  .vote-burst :nth-child(3) { animation-delay: .12s; }
+  .vote-burst span { animation-delay: .3s; }
+}
+
+@keyframes celebrate {
+  from { opacity: 0; translate: 0 1.25rem; transform: scale(.15) rotate(-35deg); }
+  40% { opacity: 1; translate: 0 -1.6rem; transform: scale(1.45) rotate(12deg); }
+  70% { transform: scale(.9) rotate(-5deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.award-ladle {
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  margin-inline-end: .25em;
+  color: #eeb940;
+}
+.award-ladle[data-place="2"] { color: #bdc9d3; }
+.award-ladle[data-place="3"] { color: #da8752; }
+
 nav, .actions {
   display: flex;
   flex-wrap: wrap;
@@ -23,15 +119,19 @@ nav, .actions {
   gap: .75rem 1rem;
 }
 
-nav {
-  background: var(--kraft);
-  border-bottom: .1875rem solid var(--olive);
+.top-bar {
+  justify-content: center;
+  gap: .25rem;
+  padding: .75rem .25rem;
+  background: var(--cream);
+  border-bottom: 1px solid var(--kraft);
+  max-width: none;
 }
 
 nav a { color: var(--ink); font-weight: 650; }
 .top-bar a, .top-bar [aria-current="page"] {
-  padding: .5rem .75rem;
-  border-radius: .375rem;
+  padding: .625rem clamp(.625rem, 3vw, 1.5rem);
+  border-radius: 2rem;
   text-decoration: none;
 }
 .top-bar a:hover { text-decoration: underline; }
@@ -111,6 +211,22 @@ input::placeholder { color: var(--olive); opacity: 1; }
 }
 
 .panel { max-width: 36rem; }
+.upload-ingredients {
+  position: relative;
+  display: grid;
+  place-items: center;
+  max-width: 36rem;
+  margin-top: 1rem;
+  height: min(21vw, 5rem);
+}
+.upload-ingredients::before {
+  content: "";
+  position: absolute;
+  width: min(21vw, 5rem);
+  aspect-ratio: 110 / 420;
+  background: url("/ingredients.svg#upload") center / contain no-repeat;
+  transform: rotate(90deg) scaleX(-1);
+}
 .panel fieldset { border: 0; margin: 0; padding: 0; }
 legend { padding-inline: .375rem; font-weight: 650; }
 
@@ -132,6 +248,15 @@ legend { padding-inline: .375rem; font-weight: 650; }
 .voting-code { max-width: 20rem; }
 
 .spoon-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 33rem) {
+  .gallery .spoon-picker .spoon-button { flex: 1; min-height: 3rem; }
+  .gallery .panel button { width: 100%; margin: .25rem 0; }
+  .gallery fieldset button, .voting-code { width: 100%; max-width: none; }
+}
+
+.grid article, .gallery .panel, .photo-field { overflow-wrap: anywhere; }
+label input { min-width: 0; }
 
 .spoon-picker .spoon-button {
   display: grid;
@@ -199,15 +324,14 @@ progress { accent-color: var(--olive); }
 .projector article { color: var(--ink); }
 .projector [role=alert] { background: var(--cream); }
 
-.countdown, .drumroll {
-  color: var(--orange);
-  font-weight: 800;
+@media (min-width: 48rem) {
+  .projector { padding: 1rem; font-size: clamp(1rem, 2vw, 1.375rem); }
+  .projector .reveal { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+  .projector .reveal > h2 { flex-basis: 100%; }
+  .projector .tier { flex: 1 1 0; min-width: 0; max-width: 22rem; overflow-wrap: anywhere; }
+  .projector :is(h1, h2, h3, p) { margin: 0 0 .375rem; line-height: 1.25; }
+  .projector .soup-photo { max-height: 28vh; margin-bottom: .5rem; }
 }
-
-.countdown { margin: .3em 0; font-size: clamp(2rem, 12vw, 8rem); line-height: 1.2; }
-.drumroll { font-size: clamp(1.75rem, 6vw, 4rem); animation: pulse .55s ease-in-out infinite alternate; }
-@keyframes pulse { to { transform: scale(.96); } }
-@media (prefers-reduced-motion: reduce) { .drumroll { animation: none; } }
 
 .host-soups { list-style: none; padding: 0; }
 .host-soups li { display: flex; align-items: flex-start; gap: 1rem; margin: 1rem 0; }

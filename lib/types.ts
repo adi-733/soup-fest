@@ -8,10 +8,7 @@ export type HostSoup = Soup & { cookName: string; revision: number };
 export type ScoredSoup = Soup & { cookName: string; spoons: number };
 export type Tier = { placing: number; soups: ScoredSoup[] };
 export type Reveal = {
-  phase: "idle" | "countdown" | "drumroll" | "revealed" | "finished";
-  step: number;
-  placing: number | null;
-  countdownUntil: number | null;
+  phase: "idle" | "preview" | "projector" | "public";
   tiers: Tier[];
 };
 export type Version = {

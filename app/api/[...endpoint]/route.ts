@@ -10,8 +10,8 @@ import { bump, db, mutate } from "../../../lib/server/db";
 import { backup, hostState, listCodes } from "../../../lib/server/host";
 import { cleanBlobs, uploadPhoto } from "../../../lib/server/photos";
 import {
-  advanceReveal,
-  publicReveal,
+  visibleReveal,
+  shareReveal,
   startReveal,
 } from "../../../lib/server/reveal";
 import {
@@ -86,8 +86,10 @@ export async function GET(_request: Request, context: Context) {
       }
       case "soups":
         return json(await gallery());
+      case "screen/results":
       case "results": {
-        const reveal = await publicReveal();
+        const projector = path === "screen/results" && await isHost();
+        const reveal = await visibleReveal(projector);
         return reveal
           ? json(reveal)
           : new Response(null, { status: 204, headers: noStore });
@@ -168,11 +170,8 @@ const hostAction = z.discriminatedUnion("action", [
   }),
   z.strictObject({ ...checked, action: z.literal("reset-code"), code }),
   z.strictObject({ ...checked, action: z.literal("start-reveal") }),
-  z.strictObject({
-    ...checked,
-    action: z.literal("next"),
-    expectedStep: z.number().int().min(0).max(6),
-  }),
+  z.strictObject({ ...checked, action: z.literal("show-projector") }),
+  z.strictObject({ ...checked, action: z.literal("publish-reveal") }),
   z.strictObject({ ...checked, action: z.literal("reset-reveal") }),
   z.strictObject({
     ...checked,
@@ -314,8 +313,11 @@ export async function POST(request: Request, context: Context) {
             case "start-reveal":
               await startReveal(client, event);
               break;
-            case "next":
-              await advanceReveal(client, event, input.expectedStep);
+            case "show-projector":
+              await shareReveal(client, event, "projector");
+              break;
+            case "publish-reveal":
+              await shareReveal(client, event, "public");
               break;
             case "reset-reveal":
               await client.query(

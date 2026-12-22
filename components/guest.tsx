@@ -14,11 +14,11 @@ import { RevealView } from "./reveal";
 
 export function Guest({ screen = false }: { screen?: boolean }) {
   const live = useVersion();
-  const results = useResource<Reveal | null>("results", live.version?.version);
+  const results = useResource<Reveal | null>(screen ? "screen/results" : "results", live.version?.version);
   const reveal = results.current ? results.data : undefined;
   return (
     <>
-      <h1>
+      <h1 className={screen ? undefined : "festival-title"}>
         {screen ? "חשיפת תוצאות פסטיבל המרקים תשפ״ז" : "פסטיבל המרקים תשפ״ז"}
       </h1>
       {(live.problem || results.problem) && (
@@ -27,7 +27,7 @@ export function Guest({ screen = false }: { screen?: boolean }) {
         </p>
       )}
       {screen || reveal ? (
-        <RevealView reveal={reveal} offset={live.offset} />
+        <RevealView reveal={reveal} />
       ) : null}
       {!screen && <Gallery key={live.version?.generation} live={live} />}
     </>
@@ -49,6 +49,11 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; kind?: string }>();
   const pending = useRef(false);
+  const receipt = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (thankYou) receipt.current?.scrollIntoView({ block: "center" });
+  }, [thankYou]);
+
   const codeAlert = useRef<HTMLDivElement>(null);
   const selections = (soups.data ?? [])
     .filter((soup) => votes[soup.number] > 0)
@@ -125,7 +130,7 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
   }
 
   return (
-    <section aria-label="גלריה והצבעה">
+    <section className="gallery" aria-label="גלריה והצבעה">
       {version?.submissionsOpen}
       {soups.problem && (
         <p role="alert" dir="auto">
@@ -135,7 +140,14 @@ function Gallery({ live }: { live: ReturnType<typeof useVersion> }) {
       {version && !version.votingOpen && <p>ההצבעה עוד לא התחילה</p>}
       {voting && <p>ברשותך שלוש כפות לחלק למרקים שאהבת!</p>}
       {thankYou && thankYou === version?.generation && (
-        <div role="status">
+        <div role="status" ref={receipt} className="vote-receipt">
+          <div className="vote-burst" aria-hidden="true">
+            <span>✦</span>
+            <Spoon />
+            <Spoon />
+            <Spoon />
+            <span>✦</span>
+          </div>
           <h2>תודה על ההצבעה!</h2>
           {version.votingOpen && (
             <button onClick={() => setThankYou(undefined)}>
@@ -286,21 +298,27 @@ function SpoonPicker({
           disabled={disabled || value > selected + remaining}
           onClick={() => onChange(value)}
         >
-          <svg
-            className="spoon-drawing"
-            aria-hidden="true"
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 64 64"
-          >
-            <path
-              fill="currentColor"
-              d="M56.745 49.696c-9.055-6.69-10.482-6.958-14.822-11.298c-3.314-3.314-5.576-5.575-10.414-10.416c-3.139-3.137-.436-11.009-8.596-19.173C17.114 3.012 7.606-.18 3.712 3.71C-.183 7.605 3.013 17.117 8.81 22.915c8.163 8.159 16.035 5.455 19.174 8.595c4.84 4.838 7.101 7.1 10.414 10.415c4.34 4.34 4.608 5.768 11.297 14.821c3.306 4.482 6.474 7.332 10.429 3.377c3.952-3.952 1.102-7.12-3.379-10.427M25.341 24.391c-1.201 1.203-2.884 1.754-4.791 1.738c-.182-.045-.359-.084-.544-.129c2.753-5.176 1.013-13.155-4.378-20.103a22 22 0 0 1 6.267 4.363c3.313 3.313 4.829 6.461 5.185 9.31c.237 1.911-.532 3.614-1.739 4.821"
-            />
-          </svg>
+          <Spoon />
         </button>
       ))}
     </div>
+  );
+}
+
+function Spoon() {
+  return (
+    <svg
+      className="spoon-drawing"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1em"
+      height="1em"
+      viewBox="0 0 64 64"
+    >
+      <path
+        fill="currentColor"
+        d="M56.745 49.696c-9.055-6.69-10.482-6.958-14.822-11.298c-3.314-3.314-5.576-5.575-10.414-10.416c-3.139-3.137-.436-11.009-8.596-19.173C17.114 3.012 7.606-.18 3.712 3.71C-.183 7.605 3.013 17.117 8.81 22.915c8.163 8.159 16.035 5.455 19.174 8.595c4.84 4.838 7.101 7.1 10.414 10.415c4.34 4.34 4.608 5.768 11.297 14.821c3.306 4.482 6.474 7.332 10.429 3.377c3.952-3.952 1.102-7.12-3.379-10.427M25.341 24.391c-1.201 1.203-2.884 1.754-4.791 1.738c-.182-.045-.359-.084-.544-.129c2.753-5.176 1.013-13.155-4.378-20.103a22 22 0 0 1 6.267 4.363c3.313 3.313 4.829 6.461 5.185 9.31c.237 1.911-.532 3.614-1.739 4.821"
+      />
+    </svg>
   );
 }

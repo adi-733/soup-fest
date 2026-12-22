@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 420" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(43 80) rotate(28)" stroke-width="2.5">
+    <path d="M0 0Q-32-30-21-36T0-8Q-9-50 2-48T6-9Q20-41 26-32T0 0" fill="#94a06a" stroke="#59633b"/>
+    <path d="M-17 9C-19-9 15-10 17 7S5 82 0 82S-16 29-17 9Z" fill="#ef9e53" stroke="#ae542d"/>
+    <path d="M-16 14h12m19 9H5m-16 14h9M9 50H2" stroke="#ae542d"/>
+  </g>
+  <g fill="#81563c">
+    <circle cx="70" cy="172" r="4"/><circle cx="82" cy="183" r="3"/><circle cx="63" cy="190" r="3.5"/>
+  </g>
+  <style>
+    #upload:target { transform: translate(49px, 276px) rotate(90deg); }
+  </style>
+  <g id="upload" transform="translate(49 276) rotate(-24)" stroke="#956a4a" stroke-width="2.5">
+    <path d="M-4-40Q1-18-18-12C-48-2-31 31-12 26Q0 33 12 26C34 32 48 0 19-12Q4-17 4-40Z" fill="#fff4d6"/>
+    <path d="M-4-14Q-28 9-12 26M5-14Q27 10 12 26M-3 24Q-10 8 0-7M-6 29l-4 5m10-4v6m5-7 3 5"/>
+  </g>
+  <path d="M29 392q12-34 56-51-10 46-56 51Z" fill="#94a06a" stroke="#59633b" stroke-width="2.5"/>
+  <path d="M22 398l46-41" stroke="#59633b" stroke-width="2.5"/>
+</svg>

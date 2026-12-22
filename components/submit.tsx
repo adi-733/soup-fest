@@ -142,6 +142,9 @@ export function SubmitSoup() {
         </p>
       )}
       {message && <p role="status">{message}</p>}
+      {version?.submissionsOpen && (
+        <div className="upload-ingredients" aria-hidden="true" />
+      )}
     </>
   );
 }

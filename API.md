@@ -8,11 +8,12 @@ Errors have shape `{ "error": "Human-readable message", "kind": "error_identifie
 
 | Request | Response |
 | --- | --- |
-| `GET /version` | `{version, generation, serverTime, submissionsOpen, votingOpen}`. Version is a decimal string, generation is the event UUID, and serverTime is Unix milliseconds. Poll every 4 seconds, refetch data on version changes, and estimate the server clock at the midpoint of the status request. |
+| `GET /version` | `{version, generation, serverTime, submissionsOpen, votingOpen}`. Version is a decimal string, generation is the event UUID, and serverTime is Unix milliseconds. Poll every 4 seconds and refetch data on version changes. |
 | `GET /soups` | Array of `{number, soupName, thumbnailUrl, photoUrl}`, ordered by public number. The shape is identical throughout the event. |
-| `GET /results` | `204` with empty body while idle. Otherwise `{phase, step, placing, countdownUntil, tiers}`. |
+| `GET /results` | `204` until public release, then `{phase, tiers}`. |
+| `GET /screen/results` | Same as `/results`, except a signed-in host can also see the podium in the projector phase. |
 
-Reveal phases are `countdown`, `drumroll`, `revealed`, and `finished`. The countdown deadline is an absolute Unix timestamp in milliseconds during the countdown and `null` otherwise. Placing is the current tier number during a drumroll or reveal, and `null` during countdown and after finishing. A tier has `{placing, soups: [{number, soupName, cookName, thumbnailUrl, photoUrl, spoons}]}`. The array is in reveal order and contains only tiers that have reached their revealed step. Each tier contains all soups tied at that placing. The host state uses the same reveal shape and adds `idle` with step `-1`.
+Host phases progress from `idle` to `preview`, `projector`, and `public`. Each audience sees the complete podium at once. Each tier includes all soups tied at that placing and has the shape `{placing, soups: [{number, soupName, cookName, thumbnailUrl, photoUrl, spoons}]}`.
 
 ## Submissions and ballots
 
@@ -40,7 +41,7 @@ Keep the submission key and token client-side before the first upload so a lost 
 | `POST /host/cleanup` | `{}` | `{cleanupPending}`. Retries up to 200 eligible Blob deletions. |
 | `POST /host/action` | `{action, expectedVersion, ...fields}` | See below. |
 
-Host soups add `cookName` and `revision` to public soup fields. Turnout is `{issued, used, remaining}`. Optional host `tallies` is `[{number, spoons}]` when enabled and idle, otherwise `null`. Backup `results` is `null` while idle and the flag is off, the already revealed scored soups during the reveal, or the full aggregate scores when finished or when the idle tally flag is on. A scored soup adds `cookName` and `spoons` to public soup fields.
+Host soups add `cookName` and `revision` to public soup fields. Turnout is `{issued, used, remaining}`. Optional host `tallies` is `[{number, spoons}]` when enabled and idle, otherwise `null`. Backup `results` is `null` while idle and the flag is off, the podium during private preview and projection, or the full aggregate scores after public release or when the idle tally flag is on. A scored soup adds `cookName` and `spoons` to public soup fields.
 
 ### Host actions
 
@@ -52,7 +53,8 @@ Supply the version from the host state for every action. A changed version yield
 | `rename` | `number`, `soupName` | Rename a soup. `404 soup_missing`, `409 reveal_active`. |
 | `delete` | `number`, optional `confirmed` | Returns `{voided}`. If the soup received votes, `409 confirm_void` includes the number of affected ballots. Ask the host to confirm and retry with `confirmed: true` and the same version. `404 soup_missing`, `409 reveal_active`. |
 | `reset-code` | `code` | Returns `{voided: 0 \| 1}`. Frees the code by voiding any active ballot. `409 reveal_active`. |
-| `start-reveal` | | Closes both intake toggles, snapshots scoring, and starts the 10-second countdown. `409 reveal_active`. |
-| `next` | `expectedStep` | Advance one step. Duplicate or stale requests cannot advance twice. `409 countdown_running/stale_state`. |
+| `start-reveal` | | Closes both intake toggles, snapshots scoring, and shows the podium to hosts only. `409 reveal_active`. |
+| `show-projector` | | Share the preview with signed-in projector screens. `409 stale_state`. |
+| `publish-reveal` | | Share the projected podium with everyone. `409 stale_state`. |
 | `reset-reveal` | | Return to idle. Keep ballots and the current intake toggles. |
 | `reset-event` | `confirmation: "איפוס פסטיבל המרקים"` | Wipe event records, restart numbering, and queue photos for deletion. Starts a new event generation with submissions open and voting closed. The previous `RESET SOUP FEST` phrase is still accepted by the API. |

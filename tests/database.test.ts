@@ -23,7 +23,7 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
   await db.query(await readFile("schema.sql", "utf8"));
   const { GET, POST } = await import("../app/api/[...endpoint]/route");
   const { hash } = await import("../lib/server/auth");
-  const { advanceReveal, startReveal } = await import("../lib/server/reveal");
+  const { shareReveal, visibleReveal, startReveal } = await import("../lib/server/reveal");
   const { backup, hostState, listCodes } = await import("../lib/server/host");
   const { removeSoup, resetEvent } = await import("../lib/server/soups");
   const { generateCodes, resetCode } = await import("../lib/server/voting");
@@ -95,7 +95,7 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
     await resetLimiter();
   });
 
-  await t.test("public gallery and results are blind, including future tiers during the reveal", async () => {
+  await t.test("the full podium reaches hosts, then the projector, then guests", async () => {
     const gallery = await get("soups");
     assert.equal(gallery.headers.get("Cache-Control"), "no-store");
     const soups = await gallery.json();
@@ -111,22 +111,27 @@ test("PostgreSQL voting, privacy, and rehearsal", { skip: url ? false : "Set TES
     assert.equal((await vote(codes[3], 2)).status, 200);
     assert.equal((await vote(codes[4], 2)).status, 200);
     assert.equal((await vote(codes[5], 3)).status, 200);
+    const share = (audience: "projector" | "public") =>
+      mutate((client, event) => shareReveal(client, event, audience));
+    await assert.rejects(() => share("projector"), { kind: "stale_state" });
     await mutate(startReveal);
-    assert.deepEqual((await (await get("results")).json()).tiers, []);
-    await assert.rejects(() => mutate((client, event) => advanceReveal(client, event, 0)), { kind: "countdown_running" });
-    await db.query("UPDATE event SET countdown_until = now() - interval '1 second'");
-    const next = (step: number) => mutate((client, event) => advanceReveal(client, event, step));
-    await next(0);
-    await assert.rejects(() => next(0), { kind: "stale_state" });
-    assert.deepEqual((await (await get("results")).json()).tiers, []);
-    await next(1);
-    assert.deepEqual((await (await get("results")).json()).tiers.flatMap((tier: { soups: { number: number }[] }) =>
-      tier.soups.map(soup => soup.number)), [3]);
-    await next(2);
-    const during = await (await get("results")).text();
-    assert.ok(during.includes("SecretCook3"));
-    assert.ok(!during.includes("SecretCook1") && !during.includes("SecretCook2"));
-    for (const step of [3, 4, 5, 6]) await next(step);
+    const preview = await hostState();
+    assert.equal(preview.reveal.phase, "preview");
+    assert.deepEqual(preview.reveal.tiers.map(tier => tier.placing), [3, 2, 1]);
+    assert.equal(preview.votingOpen || preview.submissionsOpen, false);
+    assert.equal((await get("results")).status, 204);
+    assert.equal(await visibleReveal(true), null);
+    await assert.rejects(() => share("public"), { kind: "stale_state" });
+
+    await share("projector");
+    await assert.rejects(() => share("projector"), { kind: "stale_state" });
+    assert.deepEqual(await visibleReveal(true), { ...preview.reveal, phase: "projector" });
+    assert.equal((await get("results")).status, 204);
+
+    await share("public");
+    await assert.rejects(() => share("public"), { kind: "stale_state" });
+    assert.deepEqual(await (await get("results")).json(), { ...preview.reveal, phase: "public" });
+    assert.deepEqual(await visibleReveal(true), (await hostState()).reveal);
     const complete = await (await get("results")).text();
     assert.ok(complete.includes("SecretCook2") && !complete.includes("SecretCook4"));
     assert.ok(!(await (await get("soups")).text()).includes("SecretCook"));

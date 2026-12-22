@@ -10,7 +10,7 @@ import {
 } from "../lib/client";
 import { resetConfirmation, spoonCount } from "../lib/labels";
 import type { HostState } from "../lib/types";
-import { RevealView, useRemaining } from "./reveal";
+import { RevealView } from "./reveal";
 
 export function Host({ initialSession }: { initialSession: boolean }) {
   const [signedIn, setSignedIn] = useState(initialSession);
@@ -24,7 +24,6 @@ export function Host({ initialSession }: { initialSession: boolean }) {
     signedIn ? live.version?.version : undefined
   );
   const state = view.data;
-  const remaining = useRemaining(state?.reveal.countdownUntil, live.offset);
 
   async function run(work: () => Promise<void>) {
     if (pending.current) return;
@@ -315,6 +314,9 @@ export function Host({ initialSession }: { initialSession: boolean }) {
               </section>
               <section>
                 <h2>חשיפת התוצאות</h2>
+                {state.reveal.phase === "preview" && <p>התוצאות גלויות למנהלים בלבד. יש לפתוח את מסך ההקרנה בדפדפן שמחובר לניהול.</p>}
+                {state.reveal.phase === "projector" && <p>התוצאות גלויות למנהלים ובמסך ההקרנה בלבד.</p>}
+                {state.reveal.phase === "public" && <p>התוצאות גלויות לכולם.</p>}
                 <div className="actions">
                   {idle ? (
                     <button
@@ -323,36 +325,43 @@ export function Host({ initialSession }: { initialSession: boolean }) {
                         void run(async () => {
                           if (
                             window.confirm(
-                              "להתחיל את הספירה לאחור ולסגור את העלאת המרקים ואת ההצבעה?"
+                              "לסגור את העלאת המרקים ואת ההצבעה ולהציג את הזוכים למנהלים בלבד?"
                             )
                           )
                             await action({ action: "start-reveal" });
                         })
                       }
                     >
-                      התחלת החשיפה
+                      תצוגה מקדימה למנהלים בלבד
                     </button>
                   ) : (
                     <>
-                      <button
-                        disabled={
-                          busy ||
-                          !current ||
-                          state.reveal.phase === "finished" ||
-                          (state.reveal.phase === "countdown" &&
-                            remaining !== 0)
-                        }
-                        onClick={() =>
-                          void run(async () => {
-                            await action({
-                              action: "next",
-                              expectedStep: state.reveal.step,
-                            });
-                          })
-                        }
-                      >
-                        השלב הבא
-                      </button>
+                      {state.reveal.phase === "preview" && (
+                        <button
+                          disabled={busy || !current}
+                          onClick={() =>
+                            void run(async () => {
+                              if (window.confirm("להציג את כל הזוכים במסך ההקרנה?"))
+                                await action({ action: "show-projector" });
+                            })
+                          }
+                        >
+                          הצגה במסך ההקרנה
+                        </button>
+                      )}
+                      {state.reveal.phase === "projector" && (
+                        <button
+                          disabled={busy || !current}
+                          onClick={() =>
+                            void run(async () => {
+                              if (window.confirm("להציג את כל הזוכים לכל המשתתפים?"))
+                                await action({ action: "publish-reveal" });
+                            })
+                          }
+                        >
+                          חשיפה לכולם
+                        </button>
+                      )}
                       <button
                         disabled={busy || !current}
                         onClick={() =>
@@ -369,7 +378,6 @@ export function Host({ initialSession }: { initialSession: boolean }) {
                 </div>
                 <RevealView
                   reveal={current ? state.reveal : undefined}
-                  offset={live.offset}
                 />
               </section>
               <section>

@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import type { CodeUsage, HostSoup, HostState, ScoredSoup } from "../types";
 import { db, transaction, type EventRow } from "./db";
-import { getScores, revealFields, revealFrom, soupFields } from "./reveal";
+import { getScores, revealFrom, soupFields } from "./reveal";
 
 export async function listCodes(client: PoolClient | typeof db = db) {
   const { rows } = await client.query<CodeUsage>(
@@ -12,8 +12,8 @@ export async function listCodes(client: PoolClient | typeof db = db) {
 
 async function snapshot(client: PoolClient) {
   await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
-  const { rows: [event] } = await client.query<EventRow & Parameters<typeof revealFrom>[0]>(
-    `SELECT submissions_open, voting_open, version, ${revealFields} FROM event WHERE id = 1`,
+  const { rows: [event] } = await client.query<EventRow>(
+    `SELECT submissions_open, voting_open, version, podium, reveal_step FROM event WHERE id = 1`,
   );
   const { rows: soups } = await client.query<HostSoup>(
     `SELECT ${soupFields}, cook_name AS "cookName", revision FROM soups WHERE NOT deleted ORDER BY number`,
@@ -49,7 +49,7 @@ export function backup() {
   return transaction(async client => {
     const { soups, reveal } = await snapshot(client);
     let results: ScoredSoup[] | null = null;
-    if (reveal.phase === "finished") {
+    if (reveal.phase === "public") {
       const { rows: [row] } = await client.query<{ results: ScoredSoup[] }>("SELECT results FROM event WHERE id = 1");
       results = row.results;
     } else if (reveal.phase === "idle" && canSeeTallies()) {

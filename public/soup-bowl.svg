@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-126 0 462 128" fill="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .steam path {
+        transform-origin: 50% 40px;
+        animation: rise 2.4s ease-in-out infinite;
+      }
+      .steam path:nth-child(2) { animation-delay: -.8s; }
+      .steam path:last-child { animation-delay: -1.6s; }
+    }
+    @keyframes rise {
+      0% { transform: translate(-3px, 2px) scaleY(.35); opacity: 0; }
+      28% { opacity: 1; }
+      50% { transform: translate(3px, -4px) scaleY(.74); opacity: 1; }
+      100% { transform: translate(-2px, -16px) scaleY(.66); opacity: 0; }
+    }
+  </style>
+  <defs>
+    <path id="star" fill="#d99b33" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12"/>
+    <g id="herb" fill="#717b47">
+      <path d="M0 0Q-36-4-65-37" stroke="#59633b" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-12-2Q-29-10-24-27Q-12-19-12-2M-30-10Q-44-22-39-36Q-28-28-30-10M-48-22Q-61-34-56-45Q-46-38-48-22M-59-30Q-77-34-80-48Q-65-47-59-30"/>
+      <path fill="#59633b" d="M-14-3Q-27 9-42 0Q-28-7-14-3M-35-12Q-52-5-63-17Q-50-20-35-12M-51-24Q-67-19-79-30Q-65-34-51-24"/>
+    </g>
+  </defs>
+  <use href="#herb" transform="translate(-9 92)"/>
+  <use href="#herb" transform="translate(219 92) scale(-1 1)"/>
+  <use href="#star" x="-24" y="34"/>
+  <use href="#star" x="234" y="34"/>
+  <use href="#star" transform="translate(-99 82) scale(.65)"/>
+  <use href="#star" transform="translate(309 82) scale(.65)"/>
+  <ellipse cx="106" cy="112" rx="64" ry="6" fill="#d8bf98" opacity=".56"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g class="steam" stroke="#bf552b" stroke-width="5">
+      <path d="M83 37c7-9-12-12-2-23"/>
+      <path d="M104 33c10-12-13-16-1-28"/>
+      <path d="M125 36c8-9-10-12-1-22"/>
+    </g>
+    <path d="M32 46l-9-6m6 20-14 1m163-15 9-7m-5 21 13 2" stroke="#db9132" stroke-width="4"/>
+    <g stroke="#492e1d" stroke-width="3.5">
+      <path d="M78 101v9c0 7 54 7 54 0v-9" fill="#a53a20"/>
+      <path d="M42 61c6 64 118 66 126 0" fill="#db592c"/>
+      <path d="M46 73c23 19 95 20 118 0" stroke="#ffda94"/>
+      <ellipse cx="105" cy="60" rx="64" ry="18" fill="#fff4d6"/>
+      <ellipse cx="105" cy="61" rx="55" ry="11.5" fill="#ffb538" stroke-width="2.5"/>
+    </g>
+    <path d="M76 61c8-5 28-5 34-1s-9 7-17 4m31 1 11-2" stroke="#fff4d6" stroke-width="3"/>
+    <path d="M109 59q-14-1-14-12 13 0 14 12m1 0q1-14 17-13-3 13-17 13" fill="#59633b" stroke="#394822" stroke-width="2"/>
+    <path d="M76 90l3 4m11-1 2 5m13-4v5m13-6-2 5m16-8-3 4" stroke="#ffda94" stroke-width="3.5"/>
+  </g>
+</svg>

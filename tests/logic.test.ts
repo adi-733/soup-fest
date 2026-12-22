@@ -3,7 +3,7 @@ import { test } from "node:test";
 import sharp from "sharp";
 import type { ScoredSoup } from "../lib/types";
 import { processPhoto } from "../lib/server/photos";
-import { podiumFor } from "../lib/server/reveal";
+import { podiumFor, revealFrom } from "../lib/server/reveal";
 import { ballot } from "../lib/server/validation";
 
 test("the former guest soup management routes are unavailable", async () => {
@@ -26,6 +26,14 @@ test("the former guest soup management routes are unavailable", async () => {
     );
     assert.equal(response.status, 404, action);
     assert.equal((await response.json()).kind, "not_found");
+  }
+});
+
+test("each reveal audience sees the complete podium in a single stage", () => {
+  const podium = podiumFor(scored(3, 2, 1));
+  assert.deepEqual(revealFrom({ reveal_step: -1, podium }), { phase: "idle", tiers: [] });
+  for (const [reveal_step, phase] of ["preview", "projector", "public"].entries()) {
+    assert.deepEqual(revealFrom({ reveal_step, podium }), { phase, tiers: podium });
   }
 });
 

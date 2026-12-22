@@ -46,7 +46,7 @@ export function errorMessage(error: unknown) {
 }
 
 export function useVersion() {
-  const [clock, setClock] = useState<{ data: Version; offset: number }>();
+  const [version, setVersion] = useState<Version>();
   const [problem, setProblem] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
@@ -56,13 +56,9 @@ export function useVersion() {
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
-        const start = performance.now();
         const data = await get<Version>("version", controller.signal);
         if (!controller.signal.aborted) {
-          setClock({
-            data,
-            offset: data.serverTime - (start + performance.now()) / 2,
-          });
+          setVersion(data);
           setProblem("");
         }
       } catch (error) {
@@ -78,7 +74,7 @@ export function useVersion() {
     };
   }, [refreshKey]);
 
-  return { version: clock?.data, offset: clock?.offset, problem, refresh };
+  return { version, problem, refresh };
 }
 
 export function useResource<T>(path: string, version: string | undefined) {
